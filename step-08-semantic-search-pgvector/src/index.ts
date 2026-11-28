@@ -20,7 +20,14 @@ import {
 import { OrderValidationError, SUMMARY_GROUP_BY, createOrder, getSalesSummary, listOrders } from "./orders";
 import { resolveTier, type TenantContext } from "./tenant";
 import { getEmbedder } from "./embed";
-import { findProducts, searchSalesPolicy } from "./retrieval";
+import {
+  MAX_POLICY_DOCUMENT_LINES,
+  PolicyDocumentTooLargeError,
+  findProducts,
+  replacePolicyDocument,
+  searchSalesPolicy,
+  splitIntoPassages,
+} from "./retrieval";
 
 declare global {
   namespace Cloudflare {
@@ -652,6 +659,52 @@ function createServer(): McpServer {
         ],
         structuredContent: { products },
       };
+    },
+  );
+
+  server.registerTool(
+    "add_policy_document",
+    {
+      description:
+        `Add or replace a sales policy document for your company. One line is one rule - split the ` +
+        `document into short, numbered-feeling lines before pasting it in, since each line becomes one ` +
+        `citeable passage. Replaces any existing document with the same name, in one transaction. ` +
+        `Admins only. Limited to ${MAX_POLICY_DOCUMENT_LINES} lines per document.`,
+      inputSchema: {
+        name: z.string().min(1).describe("The document's name, e.g. 'Sales Policy'. Replaces a document with this exact name."),
+        content: z.string().min(1).describe("The document's text, one rule per line."),
+      },
+      outputSchema: z.object({ documentId: z.string(), name: z.string(), version: z.number(), passageCount: z.number() }),
+    },
+    async ({ name, content }) => {
+      const ctx = getTenantContext();
+      if (ctx.role !== "admin") {
+        return {
+          content: [{ type: "text", text: "You must be an admin of this company to add a policy document." }],
+          isError: true,
+        };
+      }
+      const lines = splitIntoPassages(content);
+      try {
+        const embedder = getEmbedder();
+        const result = await forTenant(ctx, (client) =>
+          replacePolicyDocument(client, ctx.orgId, name, lines, (line) => embedder.embed(line)),
+        );
+        return {
+          content: [
+            {
+              type: "text",
+              text: `Saved "${result.name}" as version ${result.version} with ${result.passageCount} passages.`,
+            },
+          ],
+          structuredContent: result,
+        };
+      } catch (error) {
+        if (error instanceof PolicyDocumentTooLargeError) {
+          return { content: [{ type: "text", text: error.message }], isError: true };
+        }
+        throw error;
+      }
     },
   );
 

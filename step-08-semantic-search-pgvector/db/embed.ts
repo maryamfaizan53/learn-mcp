@@ -11,6 +11,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Client } from "pg";
 import { embedWithWorkersAi } from "./ai-embed";
+import { splitIntoPassages } from "../src/retrieval";
 
 if (existsSync(".dev.vars")) {
   process.loadEnvFile(".dev.vars");
@@ -111,7 +112,7 @@ async function main() {
   try {
     for (const company of COMPANIES) {
       const text = readFileSync(join(import.meta.dirname, "policies", company.file), "utf8");
-      const lines = text.split("\n").map((line) => line.trim()).filter((line) => line.length > 0);
+      const lines = splitIntoPassages(text);
       console.log(`Embedding ${lines.length} passages for ${company.orgId} (${company.documentName})...`);
       await loadDocument(client, company.orgId, company.documentName, lines);
       console.log(`  done.`);

@@ -10,6 +10,87 @@ function toVectorLiteral(embedding: number[]): string {
   return `[${embedding.join(",")}]`;
 }
 
+// Kept small enough that a document's passages stay cheap to embed on
+// every add_policy_document call (one Workers AI request per line) and
+// cheap for a model to cite from afterward - a 500-line "document"
+// would be a sign something wasn't actually split into rules.
+export const MAX_POLICY_DOCUMENT_LINES = 200;
+
+export class PolicyDocumentTooLargeError extends Error {}
+
+// One passage per rule, the same convention db/embed.ts's demo
+// documents use: one line, one rule, one citation target. Blank lines
+// (paragraph breaks) are dropped rather than stored as empty passages.
+export function splitIntoPassages(content: string): string[] {
+  return content
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0);
+}
+
+export interface PolicyDocumentResult {
+  documentId: string;
+  name: string;
+  version: number;
+  passageCount: number;
+}
+
+// Called inside forTenant - no transaction handling of its own, same as
+// createOrder. Replaces the document atomically: if embedding a later
+// line throws, the whole call rolls back (forTenant's catch does that),
+// so a document is never left with half its old passages and half new
+// ones, or a version bump with no matching passages at all.
+export async function replacePolicyDocument(
+  client: Client,
+  orgId: string,
+  name: string,
+  lines: string[],
+  embedLine: (text: string) => Promise<number[]>,
+): Promise<PolicyDocumentResult> {
+  if (lines.length === 0) {
+    throw new Error("A policy document must have at least one line.");
+  }
+  if (lines.length > MAX_POLICY_DOCUMENT_LINES) {
+    throw new PolicyDocumentTooLargeError(
+      `This document has ${lines.length} lines; the limit is ${MAX_POLICY_DOCUMENT_LINES}. Split it into smaller documents.`,
+    );
+  }
+
+  const existing = await client.query<{ document_id: string; version: number }>(
+    "select document_id, version from policy_documents where org_id = $1 and name = $2",
+    [orgId, name],
+  );
+  let documentId: string;
+  let version: number;
+  if (existing.rows[0]) {
+    documentId = existing.rows[0].document_id;
+    version = existing.rows[0].version + 1;
+    await client.query("delete from policy_passages where org_id = $1 and document_id = $2", [orgId, documentId]);
+    await client.query("update policy_documents set version = $1 where org_id = $2 and document_id = $3", [
+      version,
+      orgId,
+      documentId,
+    ]);
+  } else {
+    version = 1;
+    const inserted = await client.query<{ document_id: string }>(
+      "insert into policy_documents (org_id, name) values ($1, $2) returning document_id",
+      [orgId, name],
+    );
+    documentId = inserted.rows[0]!.document_id;
+  }
+
+  for (let i = 0; i < lines.length; i++) {
+    const embedding = await embedLine(lines[i]!);
+    await client.query(
+      "insert into policy_passages (org_id, document_id, line, content, embedding) values ($1, $2, $3, $4, $5)",
+      [orgId, documentId, i + 1, lines[i], toVectorLiteral(embedding)],
+    );
+  }
+
+  return { documentId, name, version, passageCount: lines.length };
+}
+
 export interface PolicyPassage {
   document: string;
   line: number;
