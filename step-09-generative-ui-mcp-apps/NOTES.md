@@ -108,11 +108,37 @@ without the model having to extract every field from the conversation.
   own testing uses the `step-09` branch directly (every test cleans up
   its own org-scoped data afterward).
 
+## Deployed and debugged for real
+
+Deployed to `https://learn-mcp-step-09.maryamfaizan-mcp.workers.dev`.
+`list_orders` and `get_sales_summary` initially returned empty rows for
+a real, seeded company, even after confirming by hand (via the Neon
+connector, as the `learn_mcp_connector` role, with `app.tenant_id`
+actually set) that the exact same query against the `step-09` branch
+returned real rows. The cause: the Worker's `HYPERDRIVE` binding had
+been created from a connection string copied from the wrong source at
+some point during setup - a plausible mistake given how many times a
+Hyperdrive config gets created across these steps, each needing the
+right role *and* the right branch *and* the right database name, and
+Cloudflare has no way to show which database a Hyperdrive config
+actually reaches once created. Fixed by deleting that config and
+recreating it from a freshly, carefully copied connection string
+(branch name double-checked in the Neon console before copying).
+Confirmed fixed by calling `list_orders`/`get_sales_summary` directly
+and seeing the real seeded data (21+ orders, a real monthly revenue
+curve) instead of empty arrays.
+
+This is worth remembering for the next step too: when a tool
+mysteriously returns no data for a company that's known to have real
+rows, check whether the Hyperdrive binding itself points at the
+expected branch/database before suspecting the query or RLS - both of
+those were actually correct the whole time here.
+
 ## Not yet done
 
-- Real Hyperdrive/KV ids are still placeholders in `wrangler.jsonc` -
-  pending the same two-step dance as every step since 7.
-- Deployment and cross-client testing (Claude web/Desktop and ChatGPT) -
-  this is the step where the two clients are most likely to actually
-  differ (MCP Apps support, iframe rendering, theming), so this needs a
-  real walkthrough in both, not just a deploy-and-assume.
+- Cross-client testing in ChatGPT - verified rendering and real data in
+  Claude (SalesChart confirmed rendering with the real monthly figures
+  after the Hyperdrive fix); ChatGPT's MCP Apps support and iframe
+  rendering haven't been checked yet, and per the client support
+  matrix linked in this step's README, this is the step where the two
+  hosts are most likely to actually differ.
