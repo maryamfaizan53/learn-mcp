@@ -2,7 +2,11 @@ import { env } from "cloudflare:workers";
 import { McpServer } from "@modelcontextprotocol/server";
 import { createMcpHandler } from "agents/mcp/server";
 import { requireMcpAuth } from "@better-auth/mcp";
+import { RESOURCE_MIME_TYPE, registerAppResource, registerAppTool } from "@modelcontextprotocol/ext-apps/server";
 import { z } from "zod";
+import orderFormHtml from "./generated/widgets/order-form";
+import ordersTableHtml from "./generated/widgets/orders-table";
+import salesChartHtml from "./generated/widgets/sales-chart";
 import { getAuth, getMcpResource } from "./auth";
 import { readCompanySettings, writeCompanySettings } from "./company";
 import { forTenant, withSharedClient } from "./db";
@@ -424,15 +428,17 @@ function createServer(): McpServer {
     },
   );
 
-  server.registerTool(
+  registerAppTool(
+    server,
     "list_orders",
     {
       description:
         "List your company's orders, newest-filtered-first by order id, with optional filters (date " +
-        "range, customer name, product name) and cursor pagination. Each row is one order's summary " +
-        "(customer, item count, total) - call get_order_details-style questions through " +
-        "answer_business_question for deeper analysis, not this tool. Pass the previous call's " +
-        "nextCursor to get the next page; a null nextCursor means there are no more.",
+        "range, customer name, product name) and cursor pagination. Renders as an interactive table. " +
+        "Each row is one order's summary (customer, item count, total) - call get_order_details-style " +
+        "questions through answer_business_question for deeper analysis, not this tool. Pass the " +
+        "previous call's nextCursor to get the next page; a null nextCursor means there are no more.",
+      _meta: { ui: { resourceUri: "ui://widgets/orders-table.html" } },
       inputSchema: {
         fromDate: z.iso.date().optional().describe("Only orders on or after this date (YYYY-MM-DD)."),
         toDate: z.iso.date().optional().describe("Only orders on or before this date (YYYY-MM-DD)."),
@@ -477,13 +483,15 @@ function createServer(): McpServer {
     },
   );
 
-  server.registerTool(
+  registerAppTool(
+    server,
     "get_sales_summary",
     {
       description:
-        "Totals for your company's sales, grouped by month, product or customer. Use this for a quick " +
-        "summary; use answer_business_question for one of the other named questions (averages, " +
-        "largest order, revenue by city or category).",
+        "Totals for your company's sales, grouped by month, product or customer. Renders as a bar " +
+        "chart. Use this for a quick summary; use answer_business_question for one of the other named " +
+        "questions (averages, largest order, revenue by city or category).",
+      _meta: { ui: { resourceUri: "ui://widgets/sales-chart.html" } },
       inputSchema: {
         groupBy: z.enum(SUMMARY_GROUP_BY).describe("How to group the totals."),
       },
@@ -706,6 +714,63 @@ function createServer(): McpServer {
         throw error;
       }
     },
+  );
+
+  // Opens the OrderForm widget. Returns only today's date (so the
+  // widget can prefill it) - never any company data, since the widget
+  // doesn't display anything until the user submits, at which point
+  // it calls create_order directly (see widgets/order-form.tsx), which
+  // re-checks the caller's company itself.
+  registerAppTool(
+    server,
+    "new_order_form",
+    {
+      description:
+        "Open an interactive form to create a new order for an existing customer in your company - " +
+        "the user fills in the customer, date and items themselves. Use this when the user wants to " +
+        "place an order and hasn't already stated every detail in the conversation; call create_order " +
+        "directly instead when they have.",
+      _meta: { ui: { resourceUri: "ui://widgets/order-form.html" } },
+      outputSchema: z.object({ today: z.string() }),
+      annotations: { readOnlyHint: true },
+    },
+    async () => {
+      const today = new Date().toISOString().slice(0, 10);
+      return {
+        content: [{ type: "text", text: "Opened a form to create a new order." }],
+        structuredContent: { today },
+      };
+    },
+  );
+
+  registerAppResource(
+    server,
+    "Orders Table",
+    "ui://widgets/orders-table.html",
+    { description: "An interactive table of your company's orders." },
+    async () => ({
+      contents: [{ uri: "ui://widgets/orders-table.html", mimeType: RESOURCE_MIME_TYPE, text: ordersTableHtml }],
+    }),
+  );
+
+  registerAppResource(
+    server,
+    "Sales Chart",
+    "ui://widgets/sales-chart.html",
+    { description: "A bar chart of your company's sales totals." },
+    async () => ({
+      contents: [{ uri: "ui://widgets/sales-chart.html", mimeType: RESOURCE_MIME_TYPE, text: salesChartHtml }],
+    }),
+  );
+
+  registerAppResource(
+    server,
+    "Order Form",
+    "ui://widgets/order-form.html",
+    { description: "An interactive form to create a new order." },
+    async () => ({
+      contents: [{ uri: "ui://widgets/order-form.html", mimeType: RESOURCE_MIME_TYPE, text: orderFormHtml }],
+    }),
   );
 
   return server;
