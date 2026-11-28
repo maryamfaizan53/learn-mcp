@@ -9,7 +9,8 @@
     "deploy": "wrangler deploy",
     "migrate": "tsx db/migrate.ts",
     "query": "tsx db/query.ts",
-    "seed": "tsx db/seed-my-company.ts"
+    "seed": "tsx db/seed-my-company.ts",
+    "embed": "tsx db/embed.ts"
   },
   "dependencies": {
     "@better-auth/cimd": "1.7.28",

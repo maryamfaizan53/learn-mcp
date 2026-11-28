@@ -8,6 +8,14 @@
   "observability": {
     "enabled": true
   },
+  // Embeds passages and search questions with @cf/baai/bge-m3 (see
+  // src/embed.ts). Workers AI has a daily free allowance; beyond it,
+  // embedding is billed per token (see the official pricing page linked
+  // in this step's README). Works the same in `wrangler dev` and
+  // production - no separate API key or endpoint to configure.
+  "ai": {
+    "binding": "AI"
+  },
   // Better Auth's own data (users, sessions, OAuth clients). Deliberately
   // the SAME D1 database step 4 (and step 5) use, not a fresh one: auth
   // isn't part of what this step changes (that's Neon, below), and this

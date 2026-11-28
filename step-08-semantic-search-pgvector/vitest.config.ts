@@ -15,7 +15,22 @@ if (existsSync(".dev.vars")) {
 }
 
 export default defineConfig({
-  plugins: [cloudflareTest({ wrangler: { configPath: "./wrangler.jsonc" } })],
+  plugins: [
+    cloudflareTest({
+      wrangler: { configPath: "./wrangler.jsonc" },
+      // Tests embed with the deterministic test embedder (src/embed.ts),
+      // not the real bge-m3 model - no network call and no Workers AI
+      // usage. Workers AI has no local simulator at all (unlike KV, D1
+      // or Hyperdrive), so the plugin's default remoteBindings: true
+      // would otherwise try to open a real, authenticated proxy session
+      // to Cloudflare for the AI binding just to start the test runner,
+      // even though EMBEDDER=test means the Worker's own code never
+      // calls it. Disabling that for tests is what actually lets `npm
+      // test` run without Cloudflare credentials.
+      remoteBindings: false,
+      miniflare: { bindings: { EMBEDDER: "test" } },
+    }),
+  ],
   // pg's CommonJS dynamic require() (require('./client') inside its own
   // index.js) isn't something @cloudflare/vitest-plugin's module loader
   // resolves on its own - Cloudflare's own known-issues page documents
