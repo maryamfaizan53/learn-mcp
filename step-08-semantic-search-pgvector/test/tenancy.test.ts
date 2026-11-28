@@ -3,7 +3,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import worker from "../src/index";
 import { getMcpResource } from "../src/auth";
 import { forTenant } from "../src/db";
+import { getEmbedder } from "../src/embed";
 import { createOrder } from "../src/orders";
+import { searchSalesPolicy } from "../src/retrieval";
 import type { TenantContext } from "../src/tenant";
 import migrationSql from "../migrations/0001_better_auth.sql?raw";
 
@@ -228,10 +230,28 @@ async function seedCompany(orgId: string, suffix: string) {
   );
 }
 
+async function seedPolicy(orgId: string, suffix: string) {
+  const ctx = ctxFor(orgId);
+  const embedding = await getEmbedder().embed(`${suffix} policy passage`);
+  const vector = `[${embedding.join(",")}]`;
+  await forTenant(ctx, async (client) => {
+    const document = await client.query<{ document_id: string }>(
+      "insert into policy_documents (org_id, name) values ($1, 'Test Policy') returning document_id",
+      [orgId],
+    );
+    await client.query(
+      "insert into policy_passages (org_id, document_id, line, content, embedding) values ($1, $2, 1, $3, $4)",
+      [orgId, document.rows[0]!.document_id, `${suffix} policy passage`, vector],
+    );
+  });
+}
+
 async function cleanupCompany(orgId: string) {
   await forTenant(ctxFor(orgId), async (client) => {
     await client.query("delete from order_items where org_id = $1", [orgId]);
     await client.query("delete from orders where org_id = $1", [orgId]);
+    await client.query("delete from policy_passages where org_id = $1", [orgId]);
+    await client.query("delete from policy_documents where org_id = $1", [orgId]);
     await client.query("delete from products where org_id = $1", [orgId]);
     await client.query("delete from customers where org_id = $1", [orgId]);
     await client.query("delete from categories where org_id = $1", [orgId]);
@@ -243,6 +263,8 @@ describe("row-level security: no WHERE clause, RLS alone decides what's visible"
   beforeAll(async () => {
     await seedCompany(COMPANY_A, "A");
     await seedCompany(COMPANY_B, "B");
+    await seedPolicy(COMPANY_A, "A");
+    await seedPolicy(COMPANY_B, "B");
   });
 
   afterAll(async () => {
@@ -281,6 +303,25 @@ describe("row-level security: no WHERE clause, RLS alone decides what's visible"
     );
     const rows = await forTenant(ctxFor(COMPANY_B), (client) => client.query("select currency from company_settings"));
     expect(rows.rows).toHaveLength(0);
+  });
+
+  it("policy_passages is isolated the same way, with no org_id filter at all", async () => {
+    const rows = await forTenant(ctxFor(COMPANY_A), (client) => client.query("select content from policy_passages"));
+    expect(rows.rows.map((r) => r.content)).toEqual(["A policy passage"]);
+  });
+
+  it("searchSalesPolicy for company A never returns company B's passage, even with an identical query vector", async () => {
+    // The same embedding (company B's own passage text) run through
+    // both companies - if RLS ever lapsed, company A's search would
+    // return company B's passage with similarity 1.0, the strongest
+    // possible match. It must come back empty instead.
+    const embedding = await getEmbedder().embed("B policy passage");
+    const asCompanyA = await forTenant(ctxFor(COMPANY_A), (client) => searchSalesPolicy(client, COMPANY_A, embedding));
+    expect(asCompanyA.passages).toHaveLength(0);
+    expect(asCompanyA.abstained).toBe(true);
+
+    const asCompanyB = await forTenant(ctxFor(COMPANY_B), (client) => searchSalesPolicy(client, COMPANY_B, embedding));
+    expect(asCompanyB.passages.map((p) => p.content)).toEqual(["B policy passage"]);
   });
 });
 

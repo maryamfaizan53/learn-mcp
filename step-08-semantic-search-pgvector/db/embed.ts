@@ -81,6 +81,30 @@ async function loadDocument(client: Client, orgId: string, documentName: string,
   }
 }
 
+// find_products searches these, not the product name - demo-company-b
+// has no products of its own (it exists only to compare sales
+// policies), so there's nothing to embed for it here.
+const DEMO_COMPANY_ORG_ID = "demo-company";
+const PRODUCT_DESCRIPTIONS: Record<string, string> = {
+  "Desk Lamp": "An adjustable LED desk lamp with three brightness settings, good for reading and video calls.",
+  "Notebook Pack": "A pack of five lined notebooks for note-taking and journaling.",
+  "Standing Desk": "A height-adjustable standing desk that converts between sitting and standing positions.",
+  "USB Cable": "A USB-C charging and data cable for laptops and phones.",
+};
+
+async function embedProductDescriptions(client: Client) {
+  for (const [name, description] of Object.entries(PRODUCT_DESCRIPTIONS)) {
+    const embedding = await embedWithWorkersAi(accountId!, apiToken!, description);
+    const result = await client.query(
+      "update products set description = $1, description_embedding = $2 where org_id = $3 and name = $4",
+      [description, `[${embedding.join(",")}]`, DEMO_COMPANY_ORG_ID, name],
+    );
+    if (result.rowCount === 0) {
+      console.warn(`  no product named "${name}" in ${DEMO_COMPANY_ORG_ID} - skipped.`);
+    }
+  }
+}
+
 async function main() {
   const client = new Client({ connectionString: databaseUrl });
   await client.connect();
@@ -92,6 +116,11 @@ async function main() {
       await loadDocument(client, company.orgId, company.documentName, lines);
       console.log(`  done.`);
     }
+
+    console.log(`Embedding product descriptions for ${DEMO_COMPANY_ORG_ID}...`);
+    await embedProductDescriptions(client);
+    console.log("  done.");
+
     console.log("Done.");
   } finally {
     await client.end();

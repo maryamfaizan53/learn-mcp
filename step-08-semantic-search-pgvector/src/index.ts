@@ -19,6 +19,8 @@ import {
 } from "./sales";
 import { OrderValidationError, SUMMARY_GROUP_BY, createOrder, getSalesSummary, listOrders } from "./orders";
 import { resolveTier, type TenantContext } from "./tenant";
+import { getEmbedder } from "./embed";
+import { findProducts, searchSalesPolicy } from "./retrieval";
 
 declare global {
   namespace Cloudflare {
@@ -560,6 +562,96 @@ function createServer(): McpServer {
         }
         throw error;
       }
+    },
+  );
+
+  server.registerTool(
+    "search_sales_policy",
+    {
+      description:
+        "Search your company's sales policies (discounts, returns, credit terms) by meaning, not exact " +
+        "words - ask in your own words, e.g. 'can I give a new customer a discount?'. Returns up to " +
+        "three passages, each with the document name, line number and similarity, so you can cite " +
+        "exactly where an answer came from. If nothing is close enough, returns no passages and " +
+        "abstained: true - say plainly that the policies don't cover this, rather than guessing.",
+      inputSchema: {
+        question: z.string().min(1).describe("A question about your company's sales policy, in plain words."),
+      },
+      outputSchema: z.object({
+        passages: z.array(
+          z.object({
+            document: z.string(),
+            line: z.number(),
+            content: z.string(),
+            similarity: z.number(),
+          }),
+        ),
+        abstained: z.boolean(),
+      }),
+      annotations: { readOnlyHint: true },
+    },
+    async ({ question }) => {
+      const ctx = getTenantContext();
+      const embedding = await getEmbedder().embed(question);
+      const { passages, abstained } = await forTenant(ctx, (client) =>
+        searchSalesPolicy(client, ctx.orgId, embedding),
+      );
+      if (abstained) {
+        return {
+          content: [
+            {
+              type: "text",
+              text: "Nothing in your company's sales policy is close enough to answer this - say plainly that the policies don't cover it, rather than guessing.",
+            },
+          ],
+          structuredContent: { passages: [], abstained: true },
+        };
+      }
+      return {
+        content: [
+          {
+            type: "text",
+            text: passages
+              .map((p) => `${p.document}, line ${p.line} (similarity ${p.similarity.toFixed(2)}): ${p.content}`)
+              .join("\n"),
+          },
+        ],
+        structuredContent: { passages, abstained: false },
+      };
+    },
+  );
+
+  server.registerTool(
+    "find_products",
+    {
+      description:
+        "Find your company's products by what they're for, not their exact name - e.g. 'something to " +
+        "charge my phone' finds the USB cable. Searches product descriptions by meaning, scoped to " +
+        "your company.",
+      inputSchema: {
+        question: z.string().min(1).describe("What the product is for, in plain words."),
+      },
+      outputSchema: z.object({
+        products: z.array(z.object({ name: z.string(), description: z.string(), similarity: z.number() })),
+      }),
+      annotations: { readOnlyHint: true },
+    },
+    async ({ question }) => {
+      const ctx = getTenantContext();
+      const embedding = await getEmbedder().embed(question);
+      const products = await forTenant(ctx, (client) => findProducts(client, ctx.orgId, embedding));
+      return {
+        content: [
+          {
+            type: "text",
+            text:
+              products.length === 0
+                ? "No products with a description match that closely."
+                : products.map((p) => `${p.name} (similarity ${p.similarity.toFixed(2)}): ${p.description}`).join("\n"),
+          },
+        ],
+        structuredContent: { products },
+      };
     },
   );
 
