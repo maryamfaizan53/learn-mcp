@@ -61,15 +61,15 @@
   // non-pooled connection string for learn_mcp_connector against
   // enterprise_acme>" --caching-disabled`.
   "hyperdrive": [
-    { "binding": "HYPERDRIVE", "id": "REPLACE_WITH_STEP09_SHARED_HYPERDRIVE_ID" },
-    { "binding": "HYPERDRIVE_ENTERPRISE", "id": "REPLACE_WITH_STEP09_ENTERPRISE_HYPERDRIVE_ID" }
+    { "binding": "HYPERDRIVE", "id": "003b6455822c4970abfb11277ea86da7" },
+    { "binding": "HYPERDRIVE_ENTERPRISE", "id": "5f93e285796e421fa46a60ec2f23b24b" }
   ],
   // Caches get_company_settings reads per company (tenantKey(ctx, "settings")),
   // cleared on every update_company_settings write - never the other way
   // round, so a stale read is at worst a few minutes old, never wrong after
   // a write. Created with `wrangler kv namespace create
   // learn-mcp-step-09-settings`. Not a secret.
-  "kv_namespaces": [{ "binding": "SETTINGS_CACHE", "id": "REPLACE_WITH_STEP09_SETTINGS_KV_ID" }],
+  "kv_namespaces": [{ "binding": "SETTINGS_CACHE", "id": "41329d46290948eb85ff6e28a1f25c71" }],
   // BETTER_AUTH_SECRET is NOT listed here - "vars" is committed to git.
   // It's a secret: set it locally in .dev.vars and in production with
   // `wrangler secret put BETTER_AUTH_SECRET` (see src/auth.ts). For
