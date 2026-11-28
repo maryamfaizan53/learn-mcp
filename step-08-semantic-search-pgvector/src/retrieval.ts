@@ -1,10 +1,13 @@
 import type { Client } from "pg";
 
-// Tuned once the eval set runs for real (see evals/retrieval.json and
-// NOTES.md) - a starting point, not a measured value yet. Cosine
-// similarity (1 - cosine distance) ranges from -1 to 1; bge-m3's own
-// passages for genuinely related text cluster well above 0.5.
-export const SIMILARITY_THRESHOLD = 0.5;
+// Tuned against the real bge-m3 model and the real eval question set
+// (see evals/retrieval.json and NOTES.md): 0.5 scored 10/10 on
+// found-in-top-3 but only 1/2 on abstention (an off-topic question's
+// top match scored 0.537, just above the old threshold). 0.55 sits
+// between that and the lowest similarity any genuinely correct match
+// scored (0.675), so it fixes the one wrong abstention without
+// filtering out any real answer.
+export const SIMILARITY_THRESHOLD = 0.55;
 
 function toVectorLiteral(embedding: number[]): string {
   return `[${embedding.join(",")}]`;

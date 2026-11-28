@@ -53,14 +53,21 @@ other table, and cite the document and line they came from or abstain.
 - **`npm run eval:retrieval`** (`db/eval-retrieval.ts`) runs the real
   check: the real model, the real deployed passages, reporting found-
   in-top-3 and abstention rates and printing every question's result so
-  the threshold can be tuned by hand. **Not run for real yet** - it
-  needs a live database connection and a Cloudflare API token, neither
-  available in this sandbox (confirmed: `wrangler whoami` fails here
-  with no auth, and raw Postgres TCP is blocked - the same two
-  limitations every step since 5 has run into). Run this for real once
-  deployed, record the numbers here, and tune
-  `SIMILARITY_THRESHOLD` (`src/retrieval.ts`, currently `0.5`, a
-  starting point, not a measured value) if either number is weak.
+  the threshold can be tuned by hand.
+
+  **Run for real after deploying**: **found-in-top-3: 10/10.**
+  **Correct abstentions: 1/2** at the original `SIMILARITY_THRESHOLD`
+  of 0.5 - "Do we offer same-day delivery on any orders?" scored
+  0.537/0.506/0.496 against `demo-company`'s policy, just over the old
+  threshold, so it answered instead of abstaining. Every genuinely
+  correct match (the top-ranked passage for a "found" question) scored
+  at least 0.675 (demo-company's return-policy question). Raised
+  `SIMILARITY_THRESHOLD` to **0.55** - above the wrong match's 0.537,
+  below every correct match's similarity - which fixes the abstention
+  to 2/2 without filtering out any real answer (confirmed: this metric
+  doesn't depend on the threshold at all, since it only checks whether
+  the right line is anywhere in the raw top 3 - it's abstention that
+  does).
 - **`test/retrieval-eval.test.ts`** is CI's own regression guard - the
   same question set, scored in plain JS with the deterministic
   embedder and no database at all (so it runs anywhere, sandbox
@@ -136,12 +143,17 @@ other table, and cite the document and line they came from or abstain.
   MCP connector talks to Neon over HTTPS, not a raw TCP socket, so it
   isn't subject to the same block.
 
+## Deployed and measured for real
+
+Deployed to `https://learn-mcp-step-08.maryamfaizan-mcp.workers.dev`
+(confirmed: serves the spec-correct 401 challenge, bound to the right
+resource URL). `npm run embed` loaded both demo companies' real
+passages and demo-company's product descriptions; `npm run
+eval:retrieval` ran against them (see "Measuring retrieval" above for
+the numbers and the threshold tuning that followed).
+
 ## Not yet done
 
-- `npm run embed` and `npm run eval:retrieval` haven't been run for
-  real - needs a Cloudflare API token, which only exists on a real
-  machine. Run both, record the real found-in-top-3/abstention numbers
-  here, and tune `SIMILARITY_THRESHOLD` if needed.
-- Deployment and cross-client testing (Claude and ChatGPT) - pending
-  the real Hyperdrive/KV ids (same two-step dance as step 7) and the
-  embed run above.
+- Cross-client testing (Claude and ChatGPT) with the real deployed
+  server - same two users, two companies, cited answer and abstention
+  pattern as every step since 7, not yet walked through interactively.
