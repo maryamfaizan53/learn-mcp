@@ -10,6 +10,22 @@ function toVectorLiteral(embedding: number[]): string {
   return `[${embedding.join(",")}]`;
 }
 
+// Plain JS cosine similarity, matching pgvector's own `1 - (a <=> b)` -
+// used by the eval question set (test/retrieval-eval.test.ts) to score
+// retrieval without a database at all, so that check runs anywhere,
+// including a sandbox with no Postgres access.
+export function cosineSimilarity(a: number[], b: number[]): number {
+  let dot = 0;
+  let normA = 0;
+  let normB = 0;
+  for (let i = 0; i < a.length; i++) {
+    dot += a[i]! * b[i]!;
+    normA += a[i]! * a[i]!;
+    normB += b[i]! * b[i]!;
+  }
+  return dot / (Math.sqrt(normA) * Math.sqrt(normB));
+}
+
 // Kept small enough that a document's passages stay cheap to embed on
 // every add_policy_document call (one Workers AI request per line) and
 // cheap for a model to cite from afterward - a 500-line "document"

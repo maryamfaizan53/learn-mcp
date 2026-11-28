@@ -10,7 +10,8 @@
     "migrate": "tsx db/migrate.ts",
     "query": "tsx db/query.ts",
     "seed": "tsx db/seed-my-company.ts",
-    "embed": "tsx db/embed.ts"
+    "embed": "tsx db/embed.ts",
+    "eval:retrieval": "tsx db/eval-retrieval.ts"
   },
   "dependencies": {
     "@better-auth/cimd": "1.7.28",
