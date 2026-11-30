@@ -159,6 +159,28 @@ unsupported shape or silently skipping the step.
   branch, but will report on whatever orders exist for the signed-in
   company going forward, starting from zero unless `seed-my-company.ts`
   is run again.
-- **Not yet done**: real deployment, and testing `tasks/get`/
-  `tasks/cancel` against a live Workflow run through an actual
-  Tasks-aware client. To be recorded here once run.
+- **Deployed**: `https://learn-mcp-step-14.maryamfaizan-mcp.workers.dev`
+  (Worker `learn-mcp-step-14`), with real Hyperdrive configs, a real
+  KV namespace, a real queue (`learn-mcp-step-14-order-imports`,
+  auto-provisioned by `wrangler deploy` the same way step 13's was),
+  `MCP_BASE_URL` set to the real deployed URL, and `BETTER_AUTH_SECRET`
+  set to the same value shared with steps 4-13.
+- **Tested for real, through the deployed `/mcp` endpoint**: the
+  fallback path end to end - `start_sales_report({ year: 2026 })`
+  returned a real run ID; `get_report_status` showed it `running` with
+  the report already computed (36 real orders, correct monthly/
+  product/customer totals from the rebuilt branch's data);
+  `approve_report` returned `{ sent: true }`; a follow-up
+  `get_report_status` showed `status: "complete"`, `approved: true`,
+  `published: true`. Confirms the Workflow and fallback tools survived
+  the branch rebuild intact.
+- **Not yet tested**: `tasks/get`/`tasks/cancel` themselves. Confirmed
+  from this session that they're correctly *not* reachable as callable
+  tools through an ordinary MCP tool-call interface (searched the
+  connector's tool list - only the fallback tools appear), which is
+  expected: they're raw custom protocol methods
+  (`server.server.setRequestHandler`), not registered MCP tools, so no
+  generic "call a tool" interface can reach them. Verifying them for
+  real needs either a client with native Tasks support exercising them
+  itself, or a manual JSON-RPC call with a real bearer token (neither
+  was available in this session). To be recorded here once checked.
