@@ -105,13 +105,40 @@ itself) resolves tier against Neon before any handler runs (see step 7's
 touching test has hit since step 5 - not a bug in this step's code.
 Run `npm test` for real once deployed.
 
+## Deployed and tested for real
+
+Deployed to `https://learn-mcp-step-10.maryamfaizan-mcp.workers.dev`.
+Asking Claude "prepare a monthly sales review" worked exactly as the
+skill instructs: it called `get_sales_summary`, rendered the chart,
+then wrote a narrative that named the real trend, called out the
+actual highest/lowest months, flagged genuine customer concentration
+(one customer driving 91% of a month's revenue) and a same-day reorder
+cluster worth a second look - all grounded in numbers it had actually
+queried for, not fabricated. `list_orders`/`get_sales_summary` worked
+correctly against real seeded data on the first deploy this time (no
+repeat of step 9's Hyperdrive-misconfiguration bug).
+
+**Client support finding**: asking Claude directly "what skills do you
+have for this server?" surfaced an unrelated set of Carta plugin
+skills, not `monthly-sales-review`/`company-playbook` - Claude's own
+"Skills" product feature and the MCP Skills over MCP extension
+(`io.modelcontextprotocol/skills`) share the word "skill" but aren't
+the same mechanism, and this client didn't distinguish them when asked
+by name. The monthly-sales-review behavior still happened correctly
+(see above), so the server-side skill may have been used transparently
+even though it couldn't be surfaced by asking about it directly - or
+the model may have simply followed good practice without the skill
+extension being active at all. Either way, this matches the README's
+own caveat: Skills over MCP is a beta extension with partial, still-
+settling client support, and the rest of the server (every tool and
+widget from steps 1-9) worked regardless.
+
 ## Not yet done
 
-- Real Hyperdrive/KV ids are still placeholders - pending the same
-  two-step deploy dance as every step since 7.
-- Cross-client testing (Claude and ChatGPT) with real approval prompts
-  - this is the step most sensitive to the extension's beta rollout
-    status; test in whichever client/plan actually supports it per the
-    client matrix, and record what was actually seen (an approval
-    prompt, a skill being used, or the extension simply not showing up
-    yet) here once done.
+- Cross-client testing in ChatGPT, and a clearer read on whether
+  Claude's connector actually used the Skills over MCP extension here
+  (vs. just producing a good answer unaided) - this is the step most
+  sensitive to the extension's beta rollout status. Test again as
+  client support firms up (per https://modelcontextprotocol.io/extensions/client-matrix),
+  and record what was actually seen (an approval prompt, a skill being
+  used, or the extension simply not showing up yet) here once done.
