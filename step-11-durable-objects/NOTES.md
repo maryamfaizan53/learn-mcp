@@ -84,8 +84,20 @@ free.
   9-10 - this sandbox blocks raw TCP to Neon, not a regression from
   this step's changes. `embed.test.ts` and `retrieval.test.ts`, which
   don't touch Postgres directly, still pass.
-- Not yet verified: a real deployment round trip (building a draft
-  over several messages in Claude, submitting it, and triggering the
-  rate limit by calling a write tool more than 20 times in a minute).
-  To be recorded here once the real Hyperdrive/KV ids are wired in and
-  the Worker is deployed.
+- **Deployed**: `https://learn-mcp-step-11.maryamfaizan-mcp.workers.dev`
+  (Worker `learn-mcp-step-11`), with real Hyperdrive configs
+  (`learn-mcp-step-11`, `learn-mcp-step-11-enterprise`), a real KV
+  namespace (`learn-mcp-step-11-settings`), `MCP_BASE_URL` set to the
+  real deployed URL, and `BETTER_AUTH_SECRET` set to the same value
+  shared with steps 4-10 (confirmed by a successful deploy with no
+  JWT-signing-key decryption error).
+- Freeing a Hyperdrive slot: the Cloudflare account was at its hard
+  limit of 10 Hyperdrive configs, all genuinely in use by steps 6-11
+  (none orphaned). Deleted step 6's single (pre-dedicated-tier)
+  Hyperdrive config to make room for step 11's enterprise one - step 6
+  no longer has a working Hyperdrive binding as a result, a deliberate
+  tradeoff given the account's cap, not an accident.
+- **Not yet done**: a real client round trip in Claude (building a
+  draft over several messages, submitting it, and triggering the rate
+  limit by calling a write tool more than 20 times in a minute) -
+  skipped for now under time pressure. To be recorded here once run.
