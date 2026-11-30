@@ -8,6 +8,17 @@
   "observability": {
     "enabled": true
   },
+  // UserState: one Durable Object per signed-in user (named
+  // "org:<orgId>:user:<userId>", from the verified tenant context -
+  // see src/user-state.ts's getUserStateStub, never from a tool
+  // argument), holding a draft order and a write-tool rate limit.
+  // new_sqlite_classes because this is a fresh class with no prior
+  // migration tag - SQLite-backed storage is the current default for
+  // new Durable Object classes.
+  "durable_objects": {
+    "bindings": [{ "name": "USER_STATE", "class_name": "UserState" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["UserState"] }],
   // Embeds passages and search questions with @cf/baai/bge-m3 (see
   // src/embed.ts). Workers AI has a daily free allowance; beyond it,
   // embedding is billed per token (see the official pricing page linked

@@ -25,6 +25,7 @@ import {
 } from "./sales";
 import { OrderValidationError, SUMMARY_GROUP_BY, createOrder, getSalesSummary, listOrders } from "./orders";
 import { resolveTier, type TenantContext } from "./tenant";
+import { enforceRateLimit, getUserStateStub } from "./user-state";
 import { getEmbedder } from "./embed";
 import {
   MAX_POLICY_DOCUMENT_LINES,
@@ -189,6 +190,8 @@ function createServer(): McpServer {
     },
     async ({ currency, fiscalYearStart, salesThreshold }) => {
       const ctx = getTenantContext();
+      const rateLimited = await enforceRateLimit(ctx);
+      if (rateLimited) return rateLimited;
       if (ctx.role !== "admin") {
         return {
           content: [{ type: "text", text: "You must be an admin of this company to change its settings." }],
@@ -234,6 +237,8 @@ function createServer(): McpServer {
     },
     async ({ salesTargets, productTerms, signOffSteps }) => {
       const ctx = getTenantContext();
+      const rateLimited = await enforceRateLimit(ctx);
+      if (rateLimited) return rateLimited;
       if (ctx.role !== "admin") {
         return {
           content: [{ type: "text", text: "You must be an admin of this company to change its playbook." }],
@@ -270,6 +275,8 @@ function createServer(): McpServer {
     },
     async ({ email, role }) => {
       const ctx = getTenantContext();
+      const rateLimited = await enforceRateLimit(ctx);
+      if (rateLimited) return rateLimited;
       if (ctx.role !== "admin") {
         return {
           content: [{ type: "text", text: "You must be an admin of this company to invite a member." }],
@@ -327,6 +334,8 @@ function createServer(): McpServer {
     },
     async ({ email }) => {
       const ctx = getTenantContext();
+      const rateLimited = await enforceRateLimit(ctx);
+      if (rateLimited) return rateLimited;
       if (ctx.role !== "admin") {
         return {
           content: [{ type: "text", text: "You must be an admin of this company to remove a member." }],
@@ -599,6 +608,8 @@ function createServer(): McpServer {
     },
     async ({ customerName, orderDate, items }) => {
       const ctx = getTenantContext();
+      const rateLimited = await enforceRateLimit(ctx);
+      if (rateLimited) return rateLimited;
       try {
         const order = await forTenant(ctx, (client) =>
           createOrder(client, {
@@ -613,6 +624,168 @@ function createServer(): McpServer {
             {
               type: "text",
               text: `Created order ${order.orderId} for ${order.customerName}: ${order.orderTotal} total.`,
+            },
+          ],
+          structuredContent: order,
+        };
+      } catch (error) {
+        if (error instanceof OrderValidationError) {
+          return { content: [{ type: "text", text: error.message }], isError: true };
+        }
+        throw error;
+      }
+    },
+  );
+
+  const DRAFT_OUTPUT_SCHEMA = z.object({
+    customerName: z.string().nullable(),
+    orderDate: z.string().nullable(),
+    items: z.array(z.object({ productName: z.string(), quantity: z.number() })),
+    updatedAt: z.number(),
+  });
+
+  server.registerTool(
+    "add_to_draft",
+    {
+      description:
+        "Add to the order draft you're building up for yourself, one piece at a time, across several " +
+        "messages: a customer name, an order date, and/or one line item (product name and quantity). " +
+        "Each call layers onto whatever the draft already has - a new customer name replaces the old " +
+        "one, and a new item is appended as an extra line, never replacing earlier items. The draft is " +
+        "private to you and isn't a real order until you call submit_draft.",
+      inputSchema: {
+        customerName: z.string().min(1).optional().describe("An existing customer's exact name."),
+        orderDate: z.iso.date().optional().describe("The order's date (YYYY-MM-DD)."),
+        item: z
+          .object({
+            productName: z.string().min(1).describe("An existing product's exact name."),
+            quantity: z.number().int().min(1).describe("How many of this product, at least 1."),
+          })
+          .optional()
+          .describe("One line item to append to the draft."),
+      },
+      outputSchema: DRAFT_OUTPUT_SCHEMA,
+    },
+    async ({ customerName, orderDate, item }) => {
+      const ctx = getTenantContext();
+      const rateLimited = await enforceRateLimit(ctx);
+      if (rateLimited) return rateLimited;
+      const draft = await getUserStateStub(ctx).addToDraft({ customerName, orderDate, item });
+      return {
+        content: [
+          {
+            type: "text",
+            text: `Draft now has ${draft.items.length} item${draft.items.length === 1 ? "" : "s"}${
+              draft.customerName ? ` for ${draft.customerName}` : ""
+            }.`,
+          },
+        ],
+        structuredContent: draft,
+      };
+    },
+  );
+
+  server.registerTool(
+    "view_draft",
+    {
+      description: "Show the order draft you're currently building for yourself, if any.",
+      outputSchema: DRAFT_OUTPUT_SCHEMA,
+      annotations: { readOnlyHint: true },
+    },
+    async () => {
+      const ctx = getTenantContext();
+      const draft = await getUserStateStub(ctx).getDraft();
+      return {
+        content: [
+          {
+            type: "text",
+            text:
+              draft.items.length === 0
+                ? "No draft order in progress."
+                : `Draft: ${draft.items.length} item${draft.items.length === 1 ? "" : "s"}${
+                    draft.customerName ? ` for ${draft.customerName}` : " (no customer set yet)"
+                  }.`,
+          },
+        ],
+        structuredContent: draft,
+      };
+    },
+  );
+
+  server.registerTool(
+    "clear_draft",
+    {
+      description: "Discard the order draft you're currently building for yourself, without saving it.",
+      outputSchema: z.object({ cleared: z.boolean() }),
+      annotations: { destructiveHint: true },
+    },
+    async () => {
+      const ctx = getTenantContext();
+      const rateLimited = await enforceRateLimit(ctx);
+      if (rateLimited) return rateLimited;
+      await getUserStateStub(ctx).clearDraft();
+      return {
+        content: [{ type: "text", text: "Draft cleared." }],
+        structuredContent: { cleared: true },
+      };
+    },
+  );
+
+  server.registerTool(
+    "submit_draft",
+    {
+      description:
+        "Record your current order draft as a real order, the same way create_order does: a customer " +
+        "name and at least one item must already be in the draft (build it up first with " +
+        "add_to_draft). On success, the draft is cleared. On failure - a missing customer, no items, or " +
+        "a name that doesn't match - the draft is left as it is, so you can fix it and try again.",
+      outputSchema: z.object({
+        orderId: z.string(),
+        orderDate: z.string(),
+        customerName: z.string(),
+        items: z.array(
+          z.object({
+            productName: z.string(),
+            quantity: z.number(),
+            unitPrice: z.string(),
+            lineTotal: z.string(),
+          }),
+        ),
+        orderTotal: z.string(),
+      }),
+    },
+    async () => {
+      const ctx = getTenantContext();
+      const rateLimited = await enforceRateLimit(ctx);
+      if (rateLimited) return rateLimited;
+      const draft = await getUserStateStub(ctx).getDraft();
+      if (!draft.customerName) {
+        return {
+          content: [{ type: "text", text: "Your draft has no customer yet. Add one with add_to_draft first." }],
+          isError: true,
+        };
+      }
+      if (draft.items.length === 0) {
+        return {
+          content: [{ type: "text", text: "Your draft has no items yet. Add at least one with add_to_draft first." }],
+          isError: true,
+        };
+      }
+      try {
+        const order = await forTenant(ctx, (client) =>
+          createOrder(client, {
+            orgId: ctx.orgId,
+            customerName: draft.customerName!,
+            orderDate: draft.orderDate ?? new Date().toISOString().slice(0, 10),
+            items: draft.items,
+          }),
+        );
+        await getUserStateStub(ctx).clearDraft();
+        return {
+          content: [
+            {
+              type: "text",
+              text: `Submitted draft as order ${order.orderId} for ${order.customerName}: ${order.orderTotal} total.`,
             },
           ],
           structuredContent: order,
@@ -732,6 +905,8 @@ function createServer(): McpServer {
     },
     async ({ name, content }) => {
       const ctx = getTenantContext();
+      const rateLimited = await enforceRateLimit(ctx);
+      if (rateLimited) return rateLimited;
       if (ctx.role !== "admin") {
         return {
           content: [{ type: "text", text: "You must be an admin of this company to add a policy document." }],
@@ -897,3 +1072,7 @@ export default {
     return getAuth().handler(request);
   },
 } satisfies ExportedHandler;
+
+// Wrangler requires a Durable Object class to be exported from the
+// Worker's main module (see wrangler.jsonc's durable_objects binding).
+export { UserState } from "./user-state";
