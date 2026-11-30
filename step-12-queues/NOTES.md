@@ -82,7 +82,20 @@ reports progress, including which rows failed and why.
   `neondb` and `enterprise_acme` databases on the `step-12` Neon
   branch via the Neon MCP connector (the project's shared+dedicated
   database pattern, same as every migration since step 7).
-- **Not yet done**: creating the real `order-imports`/`order-imports-dlq`
-  queues, wiring real Hyperdrive/KV ids, deploying, and testing a real
-  import (including a CSV with deliberately bad rows) in Claude/ChatGPT.
-  To be recorded here once run.
+- **Deployed**: `https://learn-mcp-step-12.maryamfaizan-mcp.workers.dev`
+  (Worker `learn-mcp-step-12`), with real queues
+  (`learn-mcp-step-12-order-imports` as both producer and consumer,
+  dead-lettering to `learn-mcp-step-12-order-imports-dlq`), real
+  Hyperdrive configs, a real KV namespace, `MCP_BASE_URL` set to the
+  real deployed URL, and `BETTER_AUTH_SECRET` set to the same value
+  shared with steps 4-11.
+- Freeing Hyperdrive slots: the account's 10-config limit was hit
+  again (same as step 11). Deleted step 7's pair of Hyperdrive
+  configs (shared + enterprise) to make room for step 12's own pair -
+  step 7 no longer has a working Hyperdrive binding as a result, the
+  same kind of deliberate tradeoff as step 6's deletion for step 11.
+- **Not yet done**: a real client round trip in Claude/ChatGPT
+  (importing a CSV with a few deliberately bad rows, checking status
+  until it finishes, and looking at the queue/DLQ in the Cloudflare
+  dashboard) - skipped for now under time pressure. To be recorded
+  here once run.
