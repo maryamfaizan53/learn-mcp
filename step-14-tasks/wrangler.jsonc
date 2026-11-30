@@ -74,15 +74,15 @@
   // non-pooled connection string for learn_mcp_connector against
   // enterprise_acme>" --caching-disabled`.
   "hyperdrive": [
-    { "binding": "HYPERDRIVE", "id": "REPLACE_WITH_STEP14_SHARED_HYPERDRIVE_ID" },
-    { "binding": "HYPERDRIVE_ENTERPRISE", "id": "REPLACE_WITH_STEP14_ENTERPRISE_HYPERDRIVE_ID" }
+    { "binding": "HYPERDRIVE", "id": "d907bac9c9d84e03abe8d7cf4f316950" },
+    { "binding": "HYPERDRIVE_ENTERPRISE", "id": "846a6c0aa79c4e99aa55db75ef3d15ef" }
   ],
   // Caches get_company_settings reads per company (tenantKey(ctx, "settings")),
   // cleared on every update_company_settings write - never the other way
   // round, so a stale read is at worst a few minutes old, never wrong after
   // a write. Created with `wrangler kv namespace create
   // learn-mcp-step-14-settings`. Not a secret.
-  "kv_namespaces": [{ "binding": "SETTINGS_CACHE", "id": "REPLACE_WITH_STEP14_SETTINGS_KV_ID" }],
+  "kv_namespaces": [{ "binding": "SETTINGS_CACHE", "id": "3270fb4ceedb4f9a9950ba8a72ab7b8e" }],
   // Bulk order imports (src/imports.ts, bulk_import_orders/queue()):
   // the tool is the producer, this same Worker's queue() handler is
   // the consumer. Queue names are account-wide, so they're prefixed
