@@ -94,8 +94,23 @@ reports progress, including which rows failed and why.
   configs (shared + enterprise) to make room for step 12's own pair -
   step 7 no longer has a working Hyperdrive binding as a result, the
   same kind of deliberate tradeoff as step 6's deletion for step 11.
-- **Not yet done**: a real client round trip in Claude/ChatGPT
-  (importing a CSV with a few deliberately bad rows, checking status
-  until it finishes, and looking at the queue/DLQ in the Cloudflare
-  dashboard) - skipped for now under time pressure. To be recorded
-  here once run.
+- **Tested for real in Claude**: a well-formed two-row import
+  (customer and product names pulled from real existing orders, not
+  invented) completed with both rows done, confirmed by polling
+  `get_import_status` until `finished: true`. A second, deliberately
+  mixed import (one valid row, one row naming a nonexistent customer,
+  one naming a nonexistent product) finished with exactly 1 done and 2
+  failed, and the two failure reasons were the exact `OrderValidationError`
+  messages `create_order` raises ("No customer named..."/"No product
+  named..."), proving `processImportBatch`'s bad-row handling (record
+  and move on, don't retry) works end to end against the real
+  deployment, not just in the unit tests.
+- **Rate limit not triggered**: asked to call `update_company_settings`
+  25 times in a row with no real change, to force the per-user rate
+  limit (step 11) past its 20-call window. Claude in that session
+  declined the request on its own judgment (redundant writes, possible
+  log noise) rather than running the calls, so this specific behavior
+  remains unverified against the real deployment - the rate-limit
+  logic itself is still covered by step 11's own tests and NOTES.md.
+- **Not yet done**: looking at the queue/DLQ in the Cloudflare
+  dashboard. To be recorded here once checked.
