@@ -105,6 +105,20 @@
       }
     ]
   },
+  // generate_sales_report (src/reports.ts): one Workflow instance per
+  // start_sales_report call, computing a year's sales summary in
+  // durable steps and pausing (step.waitForEvent) for approve_report.
+  // Unlike Hyperdrive/KV/queues, a Workflow's class is code, not an
+  // external resource with an id to create first - it just needs
+  // binding here and exporting from src/index.ts (Wrangler finds
+  // classes the same way it finds the UserState Durable Object).
+  "workflows": [
+    {
+      "name": "learn-mcp-step-13-generate-sales-report",
+      "binding": "GENERATE_SALES_REPORT",
+      "class_name": "GenerateSalesReportWorkflow"
+    }
+  ],
   // BETTER_AUTH_SECRET is NOT listed here - "vars" is committed to git.
   // It's a secret: set it locally in .dev.vars and in production with
   // `wrangler secret put BETTER_AUTH_SECRET` (see src/auth.ts). For

@@ -7,6 +7,7 @@ import { getEmbedder } from "../src/embed";
 import { createOrder } from "../src/orders";
 import { searchSalesPolicy } from "../src/retrieval";
 import { getImportStatus, importBelongsToOrg, recordImport, recordRowResult } from "../src/imports";
+import { getStoredReport, recordReportRun, reportRunBelongsToOrg, saveReportSummary } from "../src/reports";
 import type { TenantContext } from "../src/tenant";
 import migrationSql from "../migrations/0001_better_auth.sql?raw";
 
@@ -259,6 +260,7 @@ async function cleanupCompany(orgId: string) {
     await client.query("delete from company_settings where org_id = $1", [orgId]);
     await client.query("delete from import_row_results where org_id = $1", [orgId]);
     await client.query("delete from imports where org_id = $1", [orgId]);
+    await client.query("delete from sales_reports where org_id = $1", [orgId]);
   });
 }
 
@@ -356,6 +358,39 @@ describe("row-level security: no WHERE clause, RLS alone decides what's visible"
     );
     expect(finishedStatus?.finished).toBe(true);
     expect(finishedStatus?.rowsDone).toBe(1);
+  });
+
+  it("sales_reports is isolated the same way, and a Workflow run can't be read or approved by another company", async () => {
+    const runIdA = `tenancy-test-run-${crypto.randomUUID()}`;
+    await forTenant(ctxFor(COMPANY_A), (client) => recordReportRun(client, COMPANY_A, runIdA, "test-user", 2026));
+
+    // Company B's view of Neon never sees company A's report run -
+    // same RLS boundary as every other table here.
+    const fromB = await forTenant(ctxFor(COMPANY_B), (client) => getStoredReport(client, COMPANY_B, runIdA));
+    expect(fromB).toBeNull();
+
+    // The Workflow's own extra check (GenerateSalesReportWorkflow.run's
+    // "verify-ownership" step in src/reports.ts, proven directly here):
+    // a run whose envelope claims company B, for a run that's actually
+    // company A's, is told it doesn't belong to that company - the
+    // same principle as the imports consumer's importBelongsToOrg
+    // check above, applied to a Workflow run instead of a queue
+    // message.
+    const claimedByB = await forTenant(ctxFor(COMPANY_B), (client) => reportRunBelongsToOrg(client, COMPANY_B, runIdA));
+    expect(claimedByB).toBe(false);
+    const claimedByA = await forTenant(ctxFor(COMPANY_A), (client) => reportRunBelongsToOrg(client, COMPANY_A, runIdA));
+    expect(claimedByA).toBe(true);
+
+    const summary = {
+      year: 2026,
+      orderCount: 1,
+      monthly: [{ label: "2026-01", total: "10.00" }],
+      topProducts: [{ label: "Widget", total: "10.00" }],
+      topCustomers: [{ label: "Acme", total: "10.00" }],
+    };
+    await forTenant(ctxFor(COMPANY_A), (client) => saveReportSummary(client, COMPANY_A, runIdA, summary));
+    const stored = await forTenant(ctxFor(COMPANY_A), (client) => getStoredReport(client, COMPANY_A, runIdA));
+    expect(stored?.summary).toEqual(summary);
   });
 });
 

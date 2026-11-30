@@ -38,6 +38,7 @@ import {
 import { OrderValidationError, SUMMARY_GROUP_BY, createOrder, getSalesSummary, listOrders } from "./orders";
 import { resolveTier, type TenantContext } from "./tenant";
 import { enforceRateLimit, getUserStateStub } from "./user-state";
+import { getStoredReport, recordReportRun, reportRunBelongsToOrg } from "./reports";
 import { getEmbedder } from "./embed";
 import {
   MAX_POLICY_DOCUMENT_LINES,
@@ -906,6 +907,147 @@ function createServer(): McpServer {
   );
 
   server.registerTool(
+    "start_sales_report",
+    {
+      description:
+        "Start generating a full-year sales report in the background: monthly totals, the top 10 " +
+        "products and top 10 customers by revenue. Returns a run ID right away - the report is still " +
+        "being computed when this returns. Call get_report_status with that ID to check progress and, " +
+        "once it's done, read the report. The run then waits for approve_report before it's published.",
+      inputSchema: {
+        year: z.number().int().min(2000).max(2100).describe("The calendar year to report on, e.g. 2026."),
+      },
+      outputSchema: z.object({ runId: z.string() }),
+    },
+    async ({ year }) => {
+      const ctx = getTenantContext();
+      const rateLimited = await enforceRateLimit(ctx);
+      if (rateLimited) return rateLimited;
+
+      const instance = await env.GENERATE_SALES_REPORT.create({ params: { envelope: buildEnvelope(ctx), year } });
+      await forTenant(ctx, (client) => recordReportRun(client, ctx.orgId, instance.id, ctx.userId, year));
+
+      return {
+        content: [
+          {
+            type: "text",
+            text: `Started a ${year} sales report, run ID "${instance.id}". Call get_report_status with that ID to check on it.`,
+          },
+        ],
+        structuredContent: { runId: instance.id },
+      };
+    },
+  );
+
+  server.registerTool(
+    "get_report_status",
+    {
+      description:
+        "Check on a sales report started with start_sales_report: its overall status (queued, running, " +
+        "waiting for approval, complete, or errored), and once the numbers are computed, the report " +
+        "itself. Only reports your own company's runs; a run ID from another company is refused.",
+      inputSchema: {
+        runId: z.string().min(1).describe("The runId returned by start_sales_report."),
+      },
+      outputSchema: z.object({
+        runId: z.string(),
+        status: z.string(),
+        year: z.number().optional(),
+        orderCount: z.number().optional(),
+        monthly: z.array(z.object({ label: z.string(), total: z.string() })).optional(),
+        topProducts: z.array(z.object({ label: z.string(), total: z.string() })).optional(),
+        topCustomers: z.array(z.object({ label: z.string(), total: z.string() })).optional(),
+        approved: z.boolean().optional(),
+        published: z.boolean().optional(),
+      }),
+      annotations: { readOnlyHint: true },
+    },
+    async ({ runId }) => {
+      const ctx = getTenantContext();
+      const belongs = await forTenant(ctx, (client) => reportRunBelongsToOrg(client, ctx.orgId, runId));
+      if (!belongs) {
+        return {
+          content: [{ type: "text", text: `No report run with ID "${runId}" for your company.` }],
+          isError: true,
+        };
+      }
+
+      const instance = await env.GENERATE_SALES_REPORT.get(runId);
+      const { status } = await instance.status();
+      const stored = await forTenant(ctx, (client) => getStoredReport(client, ctx.orgId, runId));
+
+      if (!stored?.summary) {
+        return {
+          content: [{ type: "text", text: `Report ${runId} status: ${status}. The numbers aren't ready yet.` }],
+          structuredContent: { runId, status },
+        };
+      }
+
+      const { summary } = stored;
+      return {
+        content: [
+          {
+            type: "text",
+            text:
+              `Report ${runId} (${summary.year}) status: ${status}. ${summary.orderCount} orders. ` +
+              (stored.published
+                ? "Approved and published."
+                : stored.approved
+                  ? "Approved."
+                  : "Not yet approved - call approve_report to publish it."),
+          },
+        ],
+        structuredContent: {
+          runId,
+          status,
+          year: summary.year,
+          orderCount: summary.orderCount,
+          monthly: summary.monthly,
+          topProducts: summary.topProducts,
+          topCustomers: summary.topCustomers,
+          approved: stored.approved,
+          published: stored.published,
+        },
+      };
+    },
+  );
+
+  server.registerTool(
+    "approve_report",
+    {
+      description:
+        "Approve a finished sales report so it gets published. The report's run must already have " +
+        "computed its numbers (check with get_report_status first) and still be waiting for approval - " +
+        "approving twice, or approving after the wait has timed out, has no effect.",
+      inputSchema: {
+        runId: z.string().min(1).describe("The runId returned by start_sales_report."),
+      },
+      outputSchema: z.object({ runId: z.string(), sent: z.boolean() }),
+    },
+    async ({ runId }) => {
+      const ctx = getTenantContext();
+      const rateLimited = await enforceRateLimit(ctx);
+      if (rateLimited) return rateLimited;
+
+      const belongs = await forTenant(ctx, (client) => reportRunBelongsToOrg(client, ctx.orgId, runId));
+      if (!belongs) {
+        return {
+          content: [{ type: "text", text: `No report run with ID "${runId}" for your company.` }],
+          isError: true,
+        };
+      }
+
+      const instance = await env.GENERATE_SALES_REPORT.get(runId);
+      await instance.sendEvent({ type: "approve-report", payload: { approvedBy: ctx.userId } });
+
+      return {
+        content: [{ type: "text", text: `Sent approval for report ${runId}.` }],
+        structuredContent: { runId, sent: true },
+      };
+    },
+  );
+
+  server.registerTool(
     "search_sales_policy",
     {
       description:
@@ -1254,3 +1396,7 @@ async function processImportBatch(
 // Wrangler requires a Durable Object class to be exported from the
 // Worker's main module (see wrangler.jsonc's durable_objects binding).
 export { UserState } from "./user-state";
+
+// Wrangler requires a Workflow class to be exported from the Worker's
+// main module too (see wrangler.jsonc's workflows binding).
+export { GenerateSalesReportWorkflow } from "./reports";
