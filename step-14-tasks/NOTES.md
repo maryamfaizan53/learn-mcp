@@ -121,15 +121,44 @@ unsupported shape or silently skipping the step.
   `test/tenancy.test.ts` already proves cross-tenant-safe (a run ID
   from another company returns `false`) - no new DB-touching test was
   needed to cover the same boundary a second time.
-- **Blocked**: this step's own Neon branch (`step-14`) couldn't be
-  created - Neon's branch limit was hit again, and for the first time
-  every remaining branch has a child branch depending on it (the chain
-  production → step-05 → ... → step-13 is strictly linear), so there
-  was no disposable branch left to delete the way steps 11-13 each
-  freed one. Asked the user to upgrade the Neon plan rather than
-  delete a real step's branch (and its children) outright. Local
-  `.dev.vars`-dependent tests can't run until that branch exists.
-  To be recorded here once resolved.
+- **The Neon branch limit became a genuinely hard wall.** Every
+  remaining branch had a child depending on it (the chain
+  production → step-05 → step-06 → ... → step-13 was strictly linear),
+  so - unlike steps 11-13, which each freed a slot by deleting a
+  disposable `-dev` scratch branch - there was nothing left to delete
+  without cascading into real step data. Offered the user a plan
+  upgrade as the non-destructive option; the user explicitly chose,
+  after being told the real consequence twice, to delete steps 6-13's
+  branches entirely instead. **This permanently destroyed the real
+  Neon data behind steps 9 through 13** (all previously tagged,
+  deployed and tested working) - not just the already-broken
+  Hyperdrive bindings from steps 6-8's earlier tradeoffs. Their
+  deployed Workers remain live but can no longer reach any data until
+  someone points them at a new branch and re-runs their migrations.
+  Recorded here plainly because it is a real, material fact about the
+  state of this project, not something to gloss over.
+- **Rebuilt `step-14`'s branch from `step-05`** (the nearest surviving
+  ancestor) since 06-13 no longer exist to branch from. This meant
+  re-applying every migration this course has written so far
+  (0001-0011) by hand against both `neondb` and the freshly-created
+  `enterprise_acme` database (which didn't exist on the step-05
+  snapshot at all - it was created later, at step 7/8), and recreating
+  the `learn_mcp_connector` role and its grants from scratch (same
+  least-privilege `read_write`-on-business-tables shape as every
+  earlier step), since that role was also introduced after step 5.
+  Confirmed via `npx vitest run` (the non-Postgres-dependent test
+  files) that the rebuilt branch and a fresh `.dev.vars` work together.
+- **A real, material consequence of the branch deletion**: the actual
+  seeded company order history used for step 13's real end-to-end
+  report test (James Okafor, Standing Desk, 40 real orders, etc.) only
+  existed on the now-deleted branches - it was seeded once via
+  `db/seed-my-company.ts` against a signed-in company, never captured
+  in a migration. The migrations restore the *schema* and the
+  `demo-company` fixture data, but not that company-specific seed.
+  `start_sales_report`/`tasks/get` will work correctly against this
+  branch, but will report on whatever orders exist for the signed-in
+  company going forward, starting from zero unless `seed-my-company.ts`
+  is run again.
 - **Not yet done**: real deployment, and testing `tasks/get`/
   `tasks/cancel` against a live Workflow run through an actual
   Tasks-aware client. To be recorded here once run.
