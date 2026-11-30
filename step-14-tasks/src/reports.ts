@@ -152,6 +152,7 @@ export interface StoredReportRow {
   approved: boolean;
   approvedBy: string | null;
   published: boolean;
+  createdAt: string;
 }
 
 export async function getStoredReport(client: Client, orgId: string, runId: string): Promise<StoredReportRow | null> {
@@ -161,8 +162,9 @@ export async function getStoredReport(client: Client, orgId: string, runId: stri
     approved: boolean;
     approved_by: string | null;
     published: boolean;
+    created_at: string;
   }>(
-    "select report_year, summary, approved, approved_by, published from sales_reports where org_id = $1 and run_id = $2",
+    "select report_year, summary, approved, approved_by, published, created_at from sales_reports where org_id = $1 and run_id = $2",
     [orgId, runId],
   );
   if (result.rows.length === 0) return null;
@@ -173,6 +175,7 @@ export async function getStoredReport(client: Client, orgId: string, runId: stri
     approved: row.approved,
     approvedBy: row.approved_by,
     published: row.published,
+    createdAt: new Date(row.created_at).toISOString(),
   };
 }
 

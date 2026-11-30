@@ -39,6 +39,14 @@ import { OrderValidationError, SUMMARY_GROUP_BY, createOrder, getSalesSummary, l
 import { resolveTier, type TenantContext } from "./tenant";
 import { enforceRateLimit, getUserStateStub } from "./user-state";
 import { getStoredReport, recordReportRun, reportRunBelongsToOrg } from "./reports";
+import {
+  CancelTaskRequestParams,
+  DetailedTaskSchema,
+  GetTaskRequestParams,
+  TaskNotFoundError,
+  cancelTask,
+  loadDetailedTask,
+} from "./tasks";
 import { getEmbedder } from "./embed";
 import {
   MAX_POLICY_DOCUMENT_LINES,
@@ -71,6 +79,44 @@ function createServer(): McpServer {
   });
 
   attachSkills(server);
+
+  // The io.modelcontextprotocol/tasks v2 extension's own methods
+  // (RequestMethod deliberately excludes them, so they're registered
+  // as custom methods - see src/tasks.ts for why there's no
+  // off-the-shelf server runtime for this yet). Both read the same
+  // TenantContext every tool handler reads, since this handler runs
+  // inside the same per-request tenantStorage.run() call as tools/call.
+  server.server.setRequestHandler(
+    "tasks/get",
+    { params: GetTaskRequestParams, result: DetailedTaskSchema },
+    async (params) => {
+      const ctx = getTenantContext();
+      try {
+        return await loadDetailedTask(ctx, params.taskId);
+      } catch (error) {
+        if (error instanceof TaskNotFoundError) {
+          throw new Error(error.message);
+        }
+        throw error;
+      }
+    },
+  );
+
+  server.server.setRequestHandler(
+    "tasks/cancel",
+    { params: CancelTaskRequestParams, result: DetailedTaskSchema },
+    async (params) => {
+      const ctx = getTenantContext();
+      try {
+        return await cancelTask(ctx, params.taskId);
+      } catch (error) {
+        if (error instanceof TaskNotFoundError) {
+          throw new Error(error.message);
+        }
+        throw error;
+      }
+    },
+  );
 
   server.registerTool(
     "list_company_members",
