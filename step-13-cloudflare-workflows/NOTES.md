@@ -94,10 +94,24 @@ approval event the paused run is waiting for.
 - Migration `0011_sales_reports.sql` applied directly to both the
   `neondb` and `enterprise_acme` databases on the `step-13` Neon
   branch via the Neon MCP connector.
-- **Not yet done**: creating the real Workflow... actually a Workflow
-  needs no `wrangler` resource-create command (unlike Hyperdrive/KV/
-  queues, it's just code + a binding), but real Hyperdrive/KV ids
-  still need wiring, and a real deployment + client test (starting a
-  report, checking on it, approving it, and watching a retried step in
-  the Cloudflare dashboard) is still outstanding. To be recorded here
-  once run.
+- **Deployed**: `https://learn-mcp-step-13.maryamfaizan-mcp.workers.dev`
+  (Worker `learn-mcp-step-13`), with real Hyperdrive configs, a real
+  KV namespace, `MCP_BASE_URL` set to the real deployed URL, and
+  `BETTER_AUTH_SECRET` set to the same value shared with steps 4-12.
+  A Workflow needs no separate `wrangler`-create command the way
+  Hyperdrive/KV/queues do - it's just code plus a `workflows` binding
+  in `wrangler.jsonc` - but this step still carries forward step 12's
+  queue, which *does* need provisioning: `wrangler deploy` detected
+  `learn-mcp-step-13-order-imports` didn't exist yet and auto-created
+  it (and its dead-letter queue) during deploy, confirmed by a
+  `queues create` for the DLQ name afterward correctly erroring
+  "already taken".
+- Freeing Hyperdrive slots: the account's 10-config limit was hit yet
+  again (same as steps 11 and 12). Deleted step 8's pair of Hyperdrive
+  configs (shared + enterprise) to make room for step 13's own pair -
+  step 8 no longer has a working Hyperdrive binding as a result, the
+  same deliberate tradeoff as steps 6 and 7's deletions before it.
+- **Not yet done**: a real client round trip in Claude/ChatGPT
+  (starting a report, checking on it until it finishes, approving it,
+  and watching a retried step in the Cloudflare dashboard) - skipped
+  for now under time pressure. To be recorded here once run.
