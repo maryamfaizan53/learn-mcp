@@ -14,7 +14,19 @@ import { attachSkills } from "./skills";
 import { forTenant, withSharedClient } from "./db";
 import { getTenantContext, tenantStorage } from "./identity";
 import { consentPage, loginPage } from "./pages";
-import { tenantKey } from "./tenant";
+import { buildEnvelope, tenantKey } from "./tenant";
+import {
+  IMPORT_BATCH_SIZE,
+  ImportValidationError,
+  type ImportBatchMessage,
+  type ImportCsvRow,
+  getImportStatus,
+  importBelongsToOrg,
+  parseImportCsv,
+  recordImport,
+  recordRowResult,
+  rowAlreadyProcessed,
+} from "./imports";
 import {
   BUSINESS_QUESTIONS,
   COMPARE_QUESTIONS,
@@ -800,6 +812,100 @@ function createServer(): McpServer {
   );
 
   server.registerTool(
+    "bulk_import_orders",
+    {
+      description:
+        "Import many orders at once from CSV text, instead of calling create_order one at a time. " +
+        `The CSV's first line must be exactly "${"orderDate,customerName,productName,quantity"}", and ` +
+        "each row after it becomes one order with one line item - the same customer/product lookups " +
+        "and validation as create_order, just done in the background. Returns an import ID right away; " +
+        "the rows are still being processed when this returns. Call get_import_status with that ID to " +
+        "check progress and see which rows failed and why. No quoted CSV fields are supported, so keep " +
+        "customer and product names free of commas.",
+      inputSchema: {
+        csv: z.string().min(1).describe("CSV text, header included. See the tool description for the exact header."),
+      },
+      outputSchema: z.object({ importId: z.string(), totalRows: z.number() }),
+    },
+    async ({ csv }) => {
+      const ctx = getTenantContext();
+      const rateLimited = await enforceRateLimit(ctx);
+      if (rateLimited) return rateLimited;
+      let rows: ImportCsvRow[];
+      try {
+        rows = parseImportCsv(csv);
+      } catch (error) {
+        if (error instanceof ImportValidationError) {
+          return { content: [{ type: "text", text: error.message }], isError: true };
+        }
+        throw error;
+      }
+
+      const importId = await forTenant(ctx, (client) => recordImport(client, ctx.orgId, ctx.userId, rows.length));
+
+      const envelope = buildEnvelope(ctx);
+      const batches: ImportBatchMessage[] = [];
+      for (let start = 0; start < rows.length; start += IMPORT_BATCH_SIZE) {
+        batches.push({ envelope, importId, rows: rows.slice(start, start + IMPORT_BATCH_SIZE) });
+      }
+      await env.ORDER_IMPORTS.sendBatch(batches.map((body) => ({ body })));
+
+      return {
+        content: [
+          {
+            type: "text",
+            text: `Started import ${importId} with ${rows.length} row${rows.length === 1 ? "" : "s"}, in ${batches.length} batch${batches.length === 1 ? "" : "es"}. Call get_import_status with importId "${importId}" to check progress.`,
+          },
+        ],
+        structuredContent: { importId, totalRows: rows.length },
+      };
+    },
+  );
+
+  server.registerTool(
+    "get_import_status",
+    {
+      description:
+        "Check progress on a bulk_import_orders call: how many rows are done, how many failed and why " +
+        "(up to 10 failure reasons, since a bad CSV can fail many rows the same way), and whether the " +
+        "import has finished. Only reports imports started by your own company.",
+      inputSchema: {
+        importId: z.string().min(1).describe("The importId returned by bulk_import_orders."),
+      },
+      outputSchema: z.object({
+        importId: z.string(),
+        totalRows: z.number(),
+        rowsDone: z.number(),
+        rowsFailed: z.number(),
+        finished: z.boolean(),
+        failures: z.array(z.object({ rowNumber: z.number(), error: z.string() })),
+      }),
+      annotations: { readOnlyHint: true },
+    },
+    async ({ importId }) => {
+      const ctx = getTenantContext();
+      const status = await forTenant(ctx, (client) => getImportStatus(client, ctx.orgId, importId));
+      if (!status) {
+        return {
+          content: [{ type: "text", text: `No import with ID "${importId}" for your company.` }],
+          isError: true,
+        };
+      }
+      return {
+        content: [
+          {
+            type: "text",
+            text: status.finished
+              ? `Import ${importId} finished: ${status.rowsDone} done, ${status.rowsFailed} failed out of ${status.totalRows}.`
+              : `Import ${importId} in progress: ${status.rowsDone} done, ${status.rowsFailed} failed out of ${status.totalRows} so far.`,
+          },
+        ],
+        structuredContent: status,
+      };
+    },
+  );
+
+  server.registerTool(
     "search_sales_policy",
     {
       description:
@@ -1071,7 +1177,79 @@ export default {
     // endpoints, discovery metadata) is Better Auth's own surface.
     return getAuth().handler(request);
   },
+
+  // The consumer side of bulk_import_orders's producer. Each message
+  // is acked or retried on its own - one bad message in a batch never
+  // holds up the others - and every row inside a message is processed
+  // in one transaction (forTenant), so a message that fails partway
+  // through rolls back cleanly and is safe to retry whole.
+  async queue(batch) {
+    for (const message of batch.messages) {
+      const { envelope, importId, rows } = message.body as ImportBatchMessage;
+      try {
+        await processImportBatch(envelope, importId, rows);
+        message.ack();
+      } catch (error) {
+        // A real/transient failure (a dropped connection, Neon briefly
+        // unreachable) - not a bad row, which processImportBatch
+        // already catches and records as a failed row without
+        // throwing. Worth retrying; max_retries and the dead-letter
+        // queue (wrangler.jsonc) stop it from retrying forever.
+        console.error(`import batch for ${importId} failed, retrying:`, error);
+        message.retry();
+      }
+    }
+  },
 } satisfies ExportedHandler;
+
+// Re-resolves the tier and re-checks that the import really belongs to
+// this company before writing anything - the queued message's
+// envelope is data from an earlier request, not something this
+// background call re-verifies by trusting it outright, the same
+// principle as every tool's "no company ID as input" rule.
+async function processImportBatch(
+  envelope: { orgId: string; userId: string },
+  importId: string,
+  rows: ImportCsvRow[],
+): Promise<void> {
+  const tier = await withSharedClient((client) => resolveTier(client, envelope.orgId));
+  const ctx: TenantContext = { orgId: envelope.orgId, userId: envelope.userId, role: "member", tier };
+
+  await forTenant(ctx, async (client) => {
+    const belongsToCompany = await importBelongsToOrg(client, ctx.orgId, importId);
+    if (!belongsToCompany) {
+      // Not transient - retrying can't make a wrong-company import
+      // start belonging to this one. Log and drop, rather than
+      // throwing (which would retry forever) or silently succeeding.
+      console.error(`import ${importId} does not belong to org ${ctx.orgId}; dropping message`);
+      return;
+    }
+
+    for (const row of rows) {
+      if (await rowAlreadyProcessed(client, ctx.orgId, importId, row.rowNumber)) {
+        continue; // at-least-once redelivery of a row already recorded
+      }
+      try {
+        const order = await createOrder(client, {
+          orgId: ctx.orgId,
+          customerName: row.customerName,
+          orderDate: row.orderDate,
+          items: [{ productName: row.productName, quantity: row.quantity }],
+        });
+        await recordRowResult(client, ctx.orgId, importId, row.rowNumber, { status: "done", orderId: order.orderId });
+      } catch (error) {
+        if (error instanceof OrderValidationError) {
+          await recordRowResult(client, ctx.orgId, importId, row.rowNumber, {
+            status: "failed",
+            error: error.message,
+          });
+        } else {
+          throw error; // a real/transient failure - let the whole message retry
+        }
+      }
+    }
+  });
+}
 
 // Wrangler requires a Durable Object class to be exported from the
 // Worker's main module (see wrangler.jsonc's durable_objects binding).

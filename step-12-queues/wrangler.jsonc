@@ -82,6 +82,29 @@
   // a write. Created with `wrangler kv namespace create
   // learn-mcp-step-12-settings`. Not a secret.
   "kv_namespaces": [{ "binding": "SETTINGS_CACHE", "id": "REPLACE_WITH_STEP12_SETTINGS_KV_ID" }],
+  // Bulk order imports (src/imports.ts, bulk_import_orders/queue()):
+  // the tool is the producer, this same Worker's queue() handler is
+  // the consumer. Queue names are account-wide, so they're prefixed
+  // per step like the Hyperdrive configs and KV namespace above, to
+  // avoid colliding with a future step's own queue of the same short
+  // name. max_retries + dead_letter_queue mean a message that keeps
+  // throwing (a real/transient failure, not a bad row - see
+  // src/index.ts's queue() handler) is retried a few times, then moved
+  // aside instead of retried forever or silently dropped. Created with:
+  // `wrangler queues create learn-mcp-step-12-order-imports` and
+  // `wrangler queues create learn-mcp-step-12-order-imports-dlq`.
+  "queues": {
+    "producers": [{ "queue": "learn-mcp-step-12-order-imports", "binding": "ORDER_IMPORTS" }],
+    "consumers": [
+      {
+        "queue": "learn-mcp-step-12-order-imports",
+        "max_batch_size": 10,
+        "max_batch_timeout": 5,
+        "max_retries": 3,
+        "dead_letter_queue": "learn-mcp-step-12-order-imports-dlq"
+      }
+    ]
+  },
   // BETTER_AUTH_SECRET is NOT listed here - "vars" is committed to git.
   // It's a secret: set it locally in .dev.vars and in production with
   // `wrangler secret put BETTER_AUTH_SECRET` (see src/auth.ts). For

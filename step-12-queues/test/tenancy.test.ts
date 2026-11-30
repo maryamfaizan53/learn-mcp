@@ -6,6 +6,7 @@ import { forTenant } from "../src/db";
 import { getEmbedder } from "../src/embed";
 import { createOrder } from "../src/orders";
 import { searchSalesPolicy } from "../src/retrieval";
+import { getImportStatus, importBelongsToOrg, recordImport, recordRowResult } from "../src/imports";
 import type { TenantContext } from "../src/tenant";
 import migrationSql from "../migrations/0001_better_auth.sql?raw";
 
@@ -256,6 +257,8 @@ async function cleanupCompany(orgId: string) {
     await client.query("delete from customers where org_id = $1", [orgId]);
     await client.query("delete from categories where org_id = $1", [orgId]);
     await client.query("delete from company_settings where org_id = $1", [orgId]);
+    await client.query("delete from import_row_results where org_id = $1", [orgId]);
+    await client.query("delete from imports where org_id = $1", [orgId]);
   });
 }
 
@@ -322,6 +325,37 @@ describe("row-level security: no WHERE clause, RLS alone decides what's visible"
 
     const asCompanyB = await forTenant(ctxFor(COMPANY_B), (client) => searchSalesPolicy(client, COMPANY_B, embedding));
     expect(asCompanyB.passages.map((p) => p.content)).toEqual(["B policy passage"]);
+  });
+
+  it("imports is isolated the same way, and a queue message can't write into another company's import", async () => {
+    const importIdA = await forTenant(ctxFor(COMPANY_A), (client) =>
+      recordImport(client, COMPANY_A, "test-user", 1),
+    );
+
+    // Company B's view of Neon never sees company A's import row at all
+    // - the same RLS boundary as every other table here.
+    const fromB = await forTenant(ctxFor(COMPANY_B), (client) => getImportStatus(client, COMPANY_B, importIdA));
+    expect(fromB).toBeNull();
+
+    // The consumer's own extra check (processImportBatch in
+    // src/index.ts, proven directly here): a queue message whose
+    // envelope claims company B, for an import that's actually company
+    // A's, is told the import doesn't belong to that company - this is
+    // what makes a forged or mixed-up envelope harmless, on top of RLS
+    // already hiding the row.
+    const claimedByB = await forTenant(ctxFor(COMPANY_B), (client) => importBelongsToOrg(client, COMPANY_B, importIdA));
+    expect(claimedByB).toBe(false);
+    const claimedByA = await forTenant(ctxFor(COMPANY_A), (client) => importBelongsToOrg(client, COMPANY_A, importIdA));
+    expect(claimedByA).toBe(true);
+
+    await forTenant(ctxFor(COMPANY_A), (client) =>
+      recordRowResult(client, COMPANY_A, importIdA, 1, { status: "done", orderId: "0" }),
+    );
+    const finishedStatus = await forTenant(ctxFor(COMPANY_A), (client) =>
+      getImportStatus(client, COMPANY_A, importIdA),
+    );
+    expect(finishedStatus?.finished).toBe(true);
+    expect(finishedStatus?.rowsDone).toBe(1);
   });
 });
 

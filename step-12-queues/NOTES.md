@@ -1,0 +1,88 @@
+# Step 12 notes — Background Work with Queues
+
+## What this step does
+
+Step 11's server, now with a `bulk_import_orders` tool that accepts
+CSV text, hands the rows to a Cloudflare Queue, and answers right
+away with an import ID. The same Worker's `queue()` handler consumes
+the rows in the background and writes orders to Neon. `get_import_status`
+reports progress, including which rows failed and why.
+
+## Architecture decisions
+
+- **One message per batch of rows, not one message per row.** The
+  tool (`bulk_import_orders`) splits the parsed CSV into chunks of
+  `IMPORT_BATCH_SIZE` (50) and sends them in a single `sendBatch`
+  call - Cloudflare Queues' `sendBatch` accepts up to 100 messages per
+  call, and at the 2000-row limit that's at most 40 messages, well
+  under it.
+- **Idempotency is per row, not per message.** `import_row_results`
+  has a primary key of `(org_id, import_id, row_number)`, and
+  `recordRowResult` inserts with `on conflict do nothing`. At-least-once
+  delivery means the same message (and so the same rows) can be
+  processed twice; `rowAlreadyProcessed` is checked before doing any
+  work for a row, so a redelivered message just skips straight
+  through its already-done rows instead of creating duplicate orders.
+- **Each message is acked or retried on its own, inside `queue()`'s
+  loop** (`for (const message of batch.messages) { try { ... ack() }
+  catch { ... retry() } }`), not by throwing out of the whole handler.
+  One bad message in a batch of several never holds up the others.
+- **A bad row and a transient failure are told apart inside
+  `processImportBatch`.** `OrderValidationError` (an unknown customer
+  or product - the same error `create_order` raises) is caught and
+  recorded as a failed row, then processing moves on to the next row
+  in the message - it does *not* throw, because retrying a message
+  can never fix a row that names a customer that doesn't exist. Any
+  other error (a dropped connection, Neon briefly unreachable) is left
+  to propagate, which rolls back the whole message's transaction and
+  calls `message.retry()` - that kind of failure might genuinely
+  succeed on a retry. `max_retries: 3` and a dead-letter queue
+  (`wrangler.jsonc`) stop a truly broken message from retrying
+  forever.
+- **The consumer re-verifies the envelope, it doesn't trust it.**
+  `processImportBatch` re-resolves the company's tier and calls
+  `importBelongsToOrg` before writing anything - a queued message's
+  `TenantEnvelope` is data written by an earlier request, not
+  something a background call trusts just because it's already on
+  the queue. If it doesn't match (which should never happen in
+  practice, since only `bulk_import_orders` ever builds one), the
+  message is logged and dropped rather than retried forever or
+  silently accepted.
+- **One row = one order with one line item.** Keeps the CSV format
+  trivial (`orderDate,customerName,productName,quantity`, no quoting)
+  and keeps `createOrder` exactly as step 5 wrote it - `processImportBatch`
+  calls it unchanged, it doesn't duplicate its validation.
+- **`imports`/`import_row_results` have the same row-level security
+  as every other business table** (`db/migrations/0010_imports.sql`),
+  set per transaction by the same `forTenant` every tool already
+  uses. `get_import_status` for company B can never see company A's
+  import, on top of the consumer's own `importBelongsToOrg` check -
+  two independent layers, same as the shared/dedicated-tier binding
+  choice sitting on top of RLS since step 7.
+- **Naive CSV parsing, on purpose.** `parseImportCsv` splits on commas
+  with no quoted-field support - this is teaching code, and the exact
+  required header is what makes a file that actually needs CSV
+  quoting fail loudly and immediately, rather than being silently
+  misparsed.
+
+## Verification
+
+- `npx tsc --noEmit` passes.
+- `npx vitest run test/imports.test.ts` - all 9 tests pass (pure CSV
+  parsing, no database needed).
+- The new cross-tenant test in `test/tenancy.test.ts` ("imports is
+  isolated the same way...") proves `importBelongsToOrg` returns
+  `false` for the wrong company and `true` for the right one, and that
+  `get_import_status` returns `null` across companies - this couldn't
+  be run against a real Postgres connection in this sandbox (same
+  `Connection terminated unexpectedly` sandbox limitation as every
+  step since 9), so it's verified by inspection and will run for real
+  once deployed/tested against the actual Neon branch.
+- Migration `0010_imports.sql` applied directly to both the
+  `neondb` and `enterprise_acme` databases on the `step-12` Neon
+  branch via the Neon MCP connector (the project's shared+dedicated
+  database pattern, same as every migration since step 7).
+- **Not yet done**: creating the real `order-imports`/`order-imports-dlq`
+  queues, wiring real Hyperdrive/KV ids, deploying, and testing a real
+  import (including a CSV with deliberately bad rows) in Claude/ChatGPT.
+  To be recorded here once run.
