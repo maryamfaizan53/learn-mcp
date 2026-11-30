@@ -111,7 +111,19 @@ approval event the paused run is waiting for.
   configs (shared + enterprise) to make room for step 13's own pair -
   step 8 no longer has a working Hyperdrive binding as a result, the
   same deliberate tradeoff as steps 6 and 7's deletions before it.
-- **Not yet done**: a real client round trip in Claude/ChatGPT
-  (starting a report, checking on it until it finishes, approving it,
-  and watching a retried step in the Cloudflare dashboard) - skipped
-  for now under time pressure. To be recorded here once run.
+- **Tested for real, directly through the deployed `/mcp` endpoint**:
+  `start_sales_report({ year: 2026 })` returned a real Workflow
+  instance id (`cf_f642e5...`). `get_report_status` immediately after
+  showed `status: "running"` with the full computed report already
+  attached - 40 real orders, correct monthly/product/customer totals
+  from the actual seeded data (Standing Desk, James Okafor, etc.) -
+  proving `compute-report` and `save-report` had already run and the
+  instance was sitting in `step.waitForEvent`. `approve_report` with
+  that run ID returned `{ sent: true }`, and a follow-up
+  `get_report_status` showed `status: "complete"`, `approved: true`,
+  `published: true` - the full lifecycle (start → durable compute →
+  pause for approval → resume on event → finalize) verified end to
+  end against the real deployment, not just the unit tests.
+- **Not yet done**: watching a retried step in the Cloudflare
+  dashboard, and testing the `step.waitForEvent` timeout path (no
+  approval within 1 day). To be recorded here once checked.
