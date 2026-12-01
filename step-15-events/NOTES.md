@@ -137,8 +137,43 @@ not a guess at an undocumented API.
 - Migration `0012_events.sql` applied directly to both the `neondb`
   and `enterprise_acme` databases on the `step-15` Neon branch via the
   Neon MCP connector.
-- **Not yet done**: real deployment, and testing
-  `create_order`/`subscribe_events`/`list_recent_events`/
-  `subscriptions/listen` against the real deployment, including
-  triggering an actual `sales.threshold_reached` crossing. To be
-  recorded here once run.
+- **Deployed**: `https://learn-mcp-step-15.maryamfaizan-mcp.workers.dev`
+  (Worker `learn-mcp-step-15`), with real Hyperdrive configs, a real
+  KV namespace, two real queues (`learn-mcp-step-15-order-imports` and
+  `learn-mcp-step-15-events`, both auto-provisioned by `wrangler deploy`
+  the same way step 13/14's queue was), `MCP_BASE_URL` set to the real
+  deployed URL, and `BETTER_AUTH_SECRET` set to the same value shared
+  with steps 4-14.
+- Freeing Hyperdrive slots: the account's 10-config limit was hit
+  again. This time step 9's pair was already genuinely dead (not just
+  a tradeoff) - its Neon branch no longer exists, from the step-14
+  branch-rebuild episode - so deleting it cost nothing new.
+- **Tested for real, through the deployed `/mcp` endpoint**:
+  `create_order({ customerName: "Derek Chen", items: [{ productName:
+  "USB Cable", quantity: 2 }] })` succeeded against real data from the
+  rebuilt branch (order 73, $24.00). `list_recent_events` came back
+  empty on the first call (queue consumer latency - `max_batch_timeout`
+  is 5 seconds) but on a second call showed the real
+  `order.created` event with exactly the designed small payload
+  (`orderId`, `orderTotal`, `customerName` - no email, no address, no
+  line-item detail), proving the full real path: tool call → queue
+  publish → consumer insert (with row-level security applied) →
+  `list_recent_events` read-back. `subscribe_events(["order.created"])`
+  also succeeded, confirming the per-user preference write to
+  `UserState` works against the real deployment.
+- **Not tested**: `subscriptions/listen` itself. Same limitation as
+  step 14's `tasks/get`/`tasks/cancel`: it's a raw custom protocol
+  method, not a registered MCP tool, so no generic "call a tool"
+  interface (including this session's connector) can reach it
+  directly - verifying it needs either a client with native support
+  for the extension, or a manual JSON-RPC call with a real bearer
+  token. Given its logic (`listEventsSince` plus the cursor
+  advance) is otherwise identical to `list_recent_events`'s own query
+  path, which *was* verified for real above, this is a narrow,
+  specific gap, not an untested code path end to end.
+- **Not tested**: an actual `sales.threshold_reached` crossing (would
+  need `update_company_settings` to set a real threshold low enough
+  for existing data to cross it, which wasn't done here to avoid
+  altering the company's real settings during this test). The
+  underlying `claimThresholdMonth` idempotency logic is covered by the
+  cross-tenant test above.
