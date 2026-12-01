@@ -100,14 +100,35 @@ Deferred to the end-of-course batch pass, per the standing instruction given par
 14 ("we did all the testings of chatgpt in the end, move forward now"). Not tested in ChatGPT for
 this step specifically; this is a known, acknowledged gap carried forward from every step since.
 
-## Still pending for this step
+## Deployment and the live test that was actually run
 
-- Real Hyperdrive (x2) and KV namespace ids (not yet created — infra provisioning for step 16 was
-  not done in this session beyond the Neon branch itself).
-- The deploy dance (deploy → `MCP_BASE_URL` → redeploy → `BETTER_AUTH_SECRET` → redeploy →
-  `REQUEST_STATE_HMAC_KEY` → redeploy).
-- A real, live test of `remove_member`'s confirmation flow against a deployed server and an actual
-  MCP client round-trip (this session's tests exercise the real codec and real validation
-  functions directly, which is strong evidence, but isn't the same as a live elicitation round
-  trip through a real client).
-- Tagging and pushing `step-16-done`.
+Infra provisioned for real: Hyperdrive `learn-mcp-step-16` (`0b40d2906171462fa2e2da7e9bc1c3f5`) and
+`learn-mcp-step-16-enterprise` (`c0c8a1f458ef43c09e1633379acf0b32`) — freed by deleting step-10's
+two configs, which already pointed at a Neon branch deleted in the earlier incident, so nothing
+live was lost. KV namespace `learn-mcp-step-16-settings` (`42ac1df1f6c64be8be7a3804445a4596`).
+Deployed to `https://learn-mcp-step-16.maryamfaizan-mcp.workers.dev`, `BETTER_AUTH_SECRET` and
+`REQUEST_STATE_HMAC_KEY` both set as real Wrangler secrets, redeployed so they took effect.
+
+Connected to the live server through a real MCP client in this session (after the connector took
+a few retries to register — consistent with earlier steps' "session connector availability lag").
+`list_company_members` against the real company showed exactly one member (the signed-in admin).
+Called `remove_member` with a made-up email to probe the confirmation path live: it returned
+`"confirmation-flow-test@example.com is not a member of your company."` **before** reaching the
+confirmation step — reading the deployed source confirmed why: the handler's real order is role
+check → membership lookup (a real D1 query) → self-check → *then* `requireConfirmation`. That's a
+sensible order (never ask the user to confirm removing someone who was never a member), but it
+means the confirmation step can't be reached live without a second real member account, and this
+session had none to invite (inviting requires someone who has already signed in to this server at
+least once, and no second test account was available here).
+
+**Honest status**: the confirmation round-trip's correctness is proven by `test/confirm.test.ts`
+against the real `createRequestStateCodec`/`requireConfirmation`/`verifyConfirmRequestState`
+functions (strong evidence — same code the deployed handler calls), and the live connection proved
+the deployed server runs this exact code path up to the membership check. A full live elicitation
+round trip through a real client, actually removing a real second member, was not performed in
+this session. If you want to close that gap, invite a second account you control, then run
+`remove_member` against it for real.
+
+## Tagging
+
+Not yet tagged `step-16-done` as of this note — tag and push once you're satisfied with the above.
