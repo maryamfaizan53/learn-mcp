@@ -37,10 +37,7 @@
   // generated one - Better Auth's jwt() plugin stores its signing key
   // encrypted in this database under whichever secret created it, and a
   // different secret can't decrypt it. Use the same value you set for
-  // learn-mcp-step-04, learn-mcp-step-05, learn-mcp-step-06, learn-mcp-step-07,
-  // learn-mcp-step-08, learn-mcp-step-09, learn-mcp-step-10, learn-mcp-step-11,
-  // learn-mcp-step-12, learn-mcp-step-13, learn-mcp-step-14, learn-mcp-step-15
-  // and learn-mcp-step-16.
+  // every earlier step from learn-mcp-step-04 through learn-mcp-step-18.
   "d1_databases": [
     {
       "binding": "DB",
@@ -49,14 +46,14 @@
     }
   ],
   // The exact URL this Worker is reachable at - tokens are bound to
-  // `${MCP_BASE_URL}/mcp` (RFC 8707), so this must match precisely. Update
-  // it to the real https://learn-mcp-step-19.<subdomain>.workers.dev before
-  // deploying; localhost is only correct for `wrangler dev`.
-  // This base/default config is for local `wrangler dev`/`npm test`
-  // only - this step deploys only its "staging" and "production"
-  // environments below (`wrangler deploy --env staging` /
-  // `--env production`), never this top-level config as its own
-  // Worker, so MCP_BASE_URL here stays localhost.
+  // `${MCP_BASE_URL}/mcp` (RFC 8707), so this must match precisely.
+  // Update it to the real https://learn-mcp-step-19.<subdomain>.workers.dev
+  // before deploying; localhost is only correct for `wrangler dev`.
+  // Unlike step 18, this step deploys as ONE Worker, not a staging/
+  // production split - step 19's own build script doesn't call for
+  // environments, and the account was already at Cloudflare's 10-config
+  // Hyperdrive limit after step 18, so a second environment here would
+  // need a second pair of configs this account doesn't have room for.
   "vars": {
     "MCP_BASE_URL": "http://localhost:8787"
   },
@@ -80,19 +77,15 @@
   // non-pooled connection string for learn_mcp_connector against
   // enterprise_acme>" --caching-disabled`.
   "hyperdrive": [
-    { "binding": "HYPERDRIVE", "id": "NOT_USED_LOCAL_DEV_BYPASSES_VIA_DEV_VARS" },
-    { "binding": "HYPERDRIVE_ENTERPRISE", "id": "NOT_USED_LOCAL_DEV_BYPASSES_VIA_DEV_VARS" }
+    { "binding": "HYPERDRIVE", "id": "REPLACE_WITH_STEP19_SHARED_HYPERDRIVE_ID" },
+    { "binding": "HYPERDRIVE_ENTERPRISE", "id": "REPLACE_WITH_STEP19_ENTERPRISE_HYPERDRIVE_ID" }
   ],
   // Caches get_company_settings reads per company (tenantKey(ctx, "settings")),
   // cleared on every update_company_settings write - never the other way
   // round, so a stale read is at worst a few minutes old, never wrong after
   // a write. Created with `wrangler kv namespace create
   // learn-mcp-step-19-settings`. Not a secret.
-  // This base config is never deployed (see the comment above
-  // "vars"), so this id is a placeholder, not a real namespace -
-  // `npm test`'s Workers test runtime provisions its own in-memory KV
-  // for whichever binding name is declared, regardless of this id.
-  "kv_namespaces": [{ "binding": "SETTINGS_CACHE", "id": "NOT_USED_BASE_CONFIG_IS_NEVER_DEPLOYED" }],
+  "kv_namespaces": [{ "binding": "SETTINGS_CACHE", "id": "REPLACE_WITH_STEP19_SETTINGS_KV_ID" }],
   // Bulk order imports (src/imports.ts, bulk_import_orders/queue()):
   // the tool is the producer, this same Worker's queue() handler is
   // the consumer. Queue names are account-wide, so they're prefixed
@@ -160,7 +153,7 @@
   // in-flight confirmation (a user mid-confirmation just gets asked
   // again), never existing data. For
   // local `wrangler dev`, Hyperdrive is bypassed in favor of a direct
-  // connection to the step-19-dev branch, set with the
+  // connection to the step-19 branch, set with the
   // CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE variable in
   // .dev.vars (Cloudflare's documented local-dev override for a
   // Hyperdrive binding - never the production connection string).
@@ -173,147 +166,5 @@
   // which builds fine - the crash only appears once @modelcontextprotocol/
   // server's "zod/v4" import is in the same bundle too). Aliasing collapses
   // both specifiers onto the exact same module.
-  "alias": { "zod/v4": "zod" },
-
-  // Two real deployed environments on top of the config above (which
-  // stays the "default": local `wrangler dev`/`npm test` only, never
-  // deployed as its own Worker - this step deliberately has no
-  // separate "dev" environment, since local dev already serves that
-  // role). Cloudflare's own docs (developers.cloudflare.com/workers/
-  // wrangler/configuration/, "Non-inheritable keys") say bindings -
-  // vars, d1_databases, hyperdrive, kv_namespaces, queues,
-  // durable_objects, workflows - are NOT inherited from the top-level
-  // config into an env block and must be fully restated in each one;
-  // only "name", "main", "compatibility_date", "migrations" and a
-  // handful of other non-binding keys inherit automatically. Every
-  // binding below is restated for exactly that reason, not copied by
-  // mistake. Each environment deploys as its OWN Worker
-  // (learn-mcp-step-19-staging / learn-mcp-step-19-production), its
-  // own Neon branch, its own Hyperdrive configs, its own KV namespace
-  // and its own pair of queues - nothing here is shared between them,
-  // or with the base/local config above, except the one D1 database
-  // every step since step 4 has shared on purpose (see the d1_databases
-  // comment above - auth isn't part of what environments separate).
-  "env": {
-    "staging": {
-      "name": "learn-mcp-step-19-staging",
-      "durable_objects": {
-        "bindings": [{ "name": "USER_STATE", "class_name": "UserState" }]
-      },
-      "ai": { "binding": "AI" },
-      "d1_databases": [
-        {
-          "binding": "DB",
-          "database_name": "learn-mcp-step-04-auth",
-          "database_id": "6a254ac6-9677-439b-afec-0d4afcd2bcb8"
-        }
-      ],
-      "vars": {
-        "MCP_BASE_URL": "https://learn-mcp-step-19-staging.REPLACE_WITH_YOUR_SUBDOMAIN.workers.dev"
-      },
-      // Created against the step-19-staging Neon branch (a child of
-      // this step's own step-19 branch, which the base config above
-      // uses directly). NOT YET REAL IDS - this step's own Hyperdrive
-      // configs/KV namespace haven't been provisioned yet; step 18's
-      // ids were never reused here, since they point at step 18's own
-      // branch, not this step's. Replace with real ids from
-      // `wrangler hyperdrive create learn-mcp-step-19-staging ...` /
-      // `wrangler kv namespace create learn-mcp-step-19-staging-settings`
-      // once this step's own infra is provisioned.
-      "hyperdrive": [
-        { "binding": "HYPERDRIVE", "id": "REPLACE_WITH_STEP19_STAGING_SHARED_HYPERDRIVE_ID" },
-        { "binding": "HYPERDRIVE_ENTERPRISE", "id": "REPLACE_WITH_STEP19_STAGING_ENTERPRISE_HYPERDRIVE_ID" }
-      ],
-      "kv_namespaces": [{ "binding": "SETTINGS_CACHE", "id": "REPLACE_WITH_STEP19_STAGING_SETTINGS_KV_ID" }],
-      "queues": {
-        "producers": [
-          { "queue": "learn-mcp-step-19-staging-order-imports", "binding": "ORDER_IMPORTS" },
-          { "queue": "learn-mcp-step-19-staging-events", "binding": "EVENTS" }
-        ],
-        "consumers": [
-          {
-            "queue": "learn-mcp-step-19-staging-order-imports",
-            "max_batch_size": 10,
-            "max_batch_timeout": 5,
-            "max_retries": 3,
-            "dead_letter_queue": "learn-mcp-step-19-staging-order-imports-dlq"
-          },
-          {
-            "queue": "learn-mcp-step-19-staging-events",
-            "max_batch_size": 10,
-            "max_batch_timeout": 5,
-            "max_retries": 3,
-            "dead_letter_queue": "learn-mcp-step-19-staging-events-dlq"
-          }
-        ]
-      },
-      "workflows": [
-        {
-          "name": "learn-mcp-step-19-staging-generate-sales-report",
-          "binding": "GENERATE_SALES_REPORT",
-          "class_name": "GenerateSalesReportWorkflow"
-        }
-      ]
-    },
-    "production": {
-      "name": "learn-mcp-step-19-production",
-      "durable_objects": {
-        "bindings": [{ "name": "USER_STATE", "class_name": "UserState" }]
-      },
-      "ai": { "binding": "AI" },
-      "d1_databases": [
-        {
-          "binding": "DB",
-          "database_name": "learn-mcp-step-04-auth",
-          "database_id": "6a254ac6-9677-439b-afec-0d4afcd2bcb8"
-        }
-      ],
-      "vars": {
-        "MCP_BASE_URL": "https://learn-mcp-step-19-production.REPLACE_WITH_YOUR_SUBDOMAIN.workers.dev"
-      },
-      // Created against the step-19-production Neon branch - a
-      // sibling of step-19-staging's branch (both children of step-19
-      // itself), never the same branch as staging: a bad migration or
-      // a load test against staging must never touch production's
-      // rows. NOT YET REAL IDS, same as staging above - this step's
-      // own infra hasn't been provisioned, and step 18's account-wide
-      // Hyperdrive limit (10 configs) may still apply depending on
-      // what's live when this step is built - see NOTES.md once
-      // written for the real account picture at that time.
-      "hyperdrive": [
-        { "binding": "HYPERDRIVE", "id": "REPLACE_WITH_STEP19_PRODUCTION_SHARED_HYPERDRIVE_ID" },
-        { "binding": "HYPERDRIVE_ENTERPRISE", "id": "REPLACE_WITH_STEP19_PRODUCTION_ENTERPRISE_HYPERDRIVE_ID" }
-      ],
-      "kv_namespaces": [{ "binding": "SETTINGS_CACHE", "id": "REPLACE_WITH_STEP19_PRODUCTION_SETTINGS_KV_ID" }],
-      "queues": {
-        "producers": [
-          { "queue": "learn-mcp-step-19-production-order-imports", "binding": "ORDER_IMPORTS" },
-          { "queue": "learn-mcp-step-19-production-events", "binding": "EVENTS" }
-        ],
-        "consumers": [
-          {
-            "queue": "learn-mcp-step-19-production-order-imports",
-            "max_batch_size": 10,
-            "max_batch_timeout": 5,
-            "max_retries": 3,
-            "dead_letter_queue": "learn-mcp-step-19-production-order-imports-dlq"
-          },
-          {
-            "queue": "learn-mcp-step-19-production-events",
-            "max_batch_size": 10,
-            "max_batch_timeout": 5,
-            "max_retries": 3,
-            "dead_letter_queue": "learn-mcp-step-19-production-events-dlq"
-          }
-        ]
-      },
-      "workflows": [
-        {
-          "name": "learn-mcp-step-19-production-generate-sales-report",
-          "binding": "GENERATE_SALES_REPORT",
-          "class_name": "GenerateSalesReportWorkflow"
-        }
-      ]
-    }
-  }
+  "alias": { "zod/v4": "zod" }
 }

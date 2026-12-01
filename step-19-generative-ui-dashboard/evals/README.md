@@ -1,15 +1,20 @@
 # Eval set: tool and widget selection
 
-`prompts.json` has 33 realistic prompts, each with the tool Claude should pick (or `null` for two
-prompts that shouldn't call any tool at all), and the widget it should render for the three tools
-that have one. `npm run evals` sends each one to the real Claude API through the **MCP connector**
-(`mcp_servers`/`tools` on the Messages API — see
+`prompts.json` has 20 realistic prompts, each with the tool Claude should pick (or `null` for the
+one prompt that shouldn't call any tool at all), and the widget it should render for the tools
+that have one (`null` for the rest - a kickoff tool like `bulk_import_orders`, a prose answer like
+`search_sales_policy`, or a tool with no UI at all). `npm run evals` sends each prompt to the real
+Claude API through the **MCP connector** (`mcp_servers`/`tools` on the Messages API — see
 [the official docs](https://platform.claude.com/docs/en/agents-and-tools/mcp-connector)), against
 your own **deployed** server, and writes `results.md`.
 
 This is a real API call per prompt — it costs a small amount of money and needs your own real
-Anthropic API key. It only checks *which tool got called* (and which widget, where relevant), not
-whether the tool's actual output is correct — that's what the rest of this server's tests are for.
+Anthropic API key. It only checks *which tool got called*, not whether the tool's actual output is
+correct (that's what the rest of this server's tests are for) and **not which widget rendered** -
+the Messages API's response has no field for that, since widget rendering happens entirely inside
+the client. `expectedWidget` is carried through to `results.md` as a reminder of what to look for
+when you run the same prompts by hand in Claude Desktop and ChatGPT below, not something this
+script verifies itself.
 
 ## One-time setup
 

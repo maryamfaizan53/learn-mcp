@@ -41,7 +41,7 @@ interface EvalPrompt {
   id: number;
   prompt: string;
   expectedTool: string | null;
-  expectedWidget?: string;
+  expectedWidget: string | null;
 }
 
 interface McpToolUseBlock {
@@ -56,6 +56,7 @@ interface EvalResult {
   prompt: string;
   expectedTool: string | null;
   actualTool: string | null;
+  expectedWidget: string | null;
   pass: boolean;
 }
 
@@ -97,15 +98,15 @@ async function main(): Promise<void> {
   const accessToken = await getEvalAccessToken(MCP_BASE_URL!);
 
   const results: EvalResult[] = [];
-  for (const { id, prompt, expectedTool } of prompts) {
+  for (const { id, prompt, expectedTool, expectedWidget } of prompts) {
     process.stdout.write(`#${id}: ${prompt.slice(0, 60)}... `);
     try {
       const actualTool = await callClaude(prompt, accessToken);
       const pass = actualTool === expectedTool;
-      results.push({ id, prompt, expectedTool, actualTool, pass });
+      results.push({ id, prompt, expectedTool, actualTool, expectedWidget, pass });
       console.log(pass ? "PASS" : `FAIL (expected ${expectedTool ?? "no tool"}, got ${actualTool ?? "no tool"})`);
     } catch (error) {
-      results.push({ id, prompt, expectedTool, actualTool: null, pass: false });
+      results.push({ id, prompt, expectedTool, actualTool: null, expectedWidget, pass: false });
       console.log(`ERROR: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
@@ -116,15 +117,21 @@ async function main(): Promise<void> {
     ``,
     `Run at ${new Date().toISOString()} against \`${MCP_BASE_URL}\`, model \`${MODEL}\`.`,
     ``,
-    `**${passed}/${results.length} passed.**`,
+    `**${passed}/${results.length} passed on tool selection.**`,
     ``,
-    `| id | prompt | expected | actual | result |`,
-    `| --- | --- | --- | --- | --- |`,
+    `The Messages API's response has no field for which \`ui://\` widget actually rendered - ` +
+      `that happens entirely inside the client, invisible to this script. The "expected widget" ` +
+      `column is only a reminder of what to look for when you run these same prompts by hand in ` +
+      `Claude Desktop and ChatGPT (step 5's manual pass) - a tool-selection PASS here is necessary ` +
+      `but not sufficient; confirm the widget by eye too.`,
+    ``,
+    `| id | prompt | expected tool | actual tool | result | expected widget |`,
+    `| --- | --- | --- | --- | --- | --- |`,
     ...results.map(
       (r) =>
         `| ${r.id} | ${r.prompt.replace(/\|/g, "\\|").slice(0, 80)} | ${r.expectedTool ?? "_(none)_"} | ${
           r.actualTool ?? "_(none)_"
-        } | ${r.pass ? "✅" : "❌"} |`,
+        } | ${r.pass ? "✅" : "❌"} | ${r.expectedWidget ? `\`${r.expectedWidget}\`` : "_(none)_"} |`,
     ),
     ``,
   ];
