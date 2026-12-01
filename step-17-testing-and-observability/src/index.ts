@@ -46,6 +46,7 @@ import {
 import { resolveTier, type TenantContext } from "./tenant";
 import { enforceRateLimit, getUserStateStub } from "./user-state";
 import { requireConfirmation, verifyConfirmRequestState } from "./confirm";
+import { extractToolName, logToolCall, toolCallContext } from "./logging";
 import { getStoredReport, recordReportRun, reportRunBelongsToOrg } from "./reports";
 import {
   EVENT_TYPES,
@@ -1473,9 +1474,39 @@ export default {
             role: member.role,
             tier,
           };
-          return tenantStorage.run(tenantContext, () =>
-            handler(req as Parameters<typeof handler>[0], env, ctx),
-          );
+          return tenantStorage.run(tenantContext, async () => {
+            // Logged here, once, rather than inside each of this
+            // file's ~30 tool handlers - see src/logging.ts. Reads
+            // the tool name from a CLONE of the request body, so the
+            // real MCP handler below still gets its own unread body.
+            const toolName = await extractToolName(req.clone());
+            if (!toolName) {
+              return handler(req as Parameters<typeof handler>[0], env, ctx);
+            }
+            const start = Date.now();
+            try {
+              const response = await handler(req as Parameters<typeof handler>[0], env, ctx);
+              logToolCall({
+                event: "tool_call",
+                tool: toolName,
+                ...toolCallContext(tenantContext),
+                durationMs: Date.now() - start,
+                status: response.status,
+                outcome: response.ok ? "ok" : "error",
+              });
+              return response;
+            } catch (error) {
+              logToolCall({
+                event: "tool_call",
+                tool: toolName,
+                ...toolCallContext(tenantContext),
+                durationMs: Date.now() - start,
+                outcome: "error",
+                errorType: error instanceof Error ? error.constructor.name : "UnknownError",
+              });
+              throw error;
+            }
+          });
         },
         // requireMcpAuth's own default resource is just the base URL, not
         // `${baseURL}/mcp` - without this override it rejects every real
