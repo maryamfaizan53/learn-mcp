@@ -226,9 +226,9 @@ describe("list_company_members", () => {
   it("lets an admin list their company's members", async () => {
     const token = await createSignedInUser("own-admin@example.com", "Own Admin");
     const result = await callTool(token, "list_company_members", {});
-    const members = (result.result?.structuredContent as { members: Array<{ email: string }> }).members;
-    expect(members).toHaveLength(1);
-    expect(members[0]?.email).toBe("own-admin@example.com");
+    const rows = (result.result?.structuredContent as { rows: Array<{ email: string }> }).rows;
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.email).toBe("own-admin@example.com");
   });
 
   it("refuses a non-admin member with a clear error, not a crash", async () => {

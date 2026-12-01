@@ -32,16 +32,28 @@ order value, top product) is the only net-new tool this design needs. Everything
 an existing tool, pointing a few more of them at a widget via `_meta.ui.resourceUri`
 (`list_company_members` and `list_recent_events` currently return plain text only).
 
-**Built in this prompt**: `widgets/lib/` (`useWidgetData.ts`, `theme.ts`, `components.tsx`)
-and all five widget files (`table.tsx`, `chart.tsx`, `form.tsx`, `kpi-card.tsx`,
-`report.tsx`). `list_orders` was updated to feed the generic Table contract -
-`{ columns: Array<{key, label}>, rows: Array<Record<string, unknown>>, nextCursor }` -
-instead of a fixed `{orders, nextCursor}` shape, so the same Table widget can later also serve
-`list_company_members` and `list_recent_events` without changing the widget itself. The Report
-widget's contract is `{ title, status, summary?, actions?: Array<{label, tool, arguments?}> }`,
-where each action calls back through `app.callServerTool` (the same pattern Form already uses
-for `create_order`). `get_dashboard_overview`, and pointing `list_company_members`/
-`list_recent_events` at Table and the report tools at Report, are still open - that's prompt 4.
+`widgets/lib/` (`useWidgetData.ts`, `theme.ts`, `components.tsx`) and all five widget files
+(`table.tsx`, `chart.tsx`, `form.tsx`, `kpi-card.tsx`, `report.tsx`) were built in prompt 3. The
+Table contract is `{ columns: Array<{key, label}>, rows: Array<Record<string, unknown>>,
+nextCursor }`, generic enough that `list_orders`, `list_company_members` and
+`list_recent_events` all feed it without the widget itself changing. The Report contract is
+`{ title, status, summary?, actions?: Array<{label, tool, arguments?}> }`, where each action
+calls back through `app.callServerTool` (the same pattern Form already uses for
+`create_order`).
+
+**Wired in prompt 4**: `get_dashboard_overview` (new tool, reuses `answerBusinessQuestion`'s
+`average_order_value`/`top_products` queries from `src/sales.ts` for two of its four stats, plus
+one new period-scoped query for this month's revenue/order count - see
+`getDashboardOverview` in `src/orders.ts`). `list_company_members` and `list_recent_events`
+now point at Table (switched from `server.registerTool` to `registerAppTool`, reshaping their
+output to the generic `{columns, rows, nextCursor: null}` contract - no pagination on either).
+`get_import_status`, `get_report_status` and `approve_report` now point at Report;
+`get_report_status` includes an `Approve` action (calling `approve_report`) only while
+`status` is `"waiting_approval"`. `bulk_import_orders` and `start_sales_report` stay
+unwidgeted - they only return an id for their own `get_*_status` tool to look up, the same
+split DASHBOARD.md's intent table already drew between "kick off" and "check on" tools. The
+`monthly-sales-review` skill now tells the model to use `get_dashboard_overview` instead for a
+bare glance with no detail wanted, keeping the two from overlapping.
 
 ## Ten example intents
 

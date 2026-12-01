@@ -10,9 +10,11 @@ description: Prepare a monthly sales review for the signed-in company - pull the
 
 # Monthly sales review
 
-Use this when someone asks for a sales review, a monthly summary, or
-"how are we doing" - not for a single, narrow question that one tool
-already answers directly.
+Use this for a full review, where the user wants the trend and the
+story behind it. For a single "how are we doing" glance with no detail
+wanted, call \`get_dashboard_overview\` directly instead (it renders a
+KPI card, not a chart) - this skill is for when more than a glance is
+asked for.
 
 ## Steps
 
@@ -21,8 +23,8 @@ already answers directly.
    the shape of the data immediately.
 2. If the user asked about a specific month, or the chart shows a month
    worth explaining, call \`list_orders\` with that month's \`fromDate\`/
-   \`toDate\` to see the actual orders behind the number - don't guess
-   at what drove a spike or a dip.
+   \`toDate\` to see the actual orders behind the number (it renders as
+   a table) - don't guess at what drove a spike or a dip.
 3. If the user wants product- or customer-level detail, call
    \`get_sales_summary\` again with \`groupBy: "product"\` or
    \`"customer"\`, or \`answer_business_question\` for one of its named

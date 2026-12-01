@@ -119,6 +119,42 @@ export async function getSalesSummary(client: Client, groupBy: SummaryGroupBy, o
   return answerBusinessQuestion(client, GROUP_BY_TO_QUESTION[groupBy], orgId);
 }
 
+export interface DashboardOverview {
+  revenueThisMonth: string;
+  ordersThisMonth: number;
+  averageOrderValue: string;
+  topProduct: string | null;
+}
+
+// "This month" is the simplest scope a "how are we doing" snapshot
+// naturally means, and needs no extra input from the caller - a
+// get_sales_summary or answer_business_question call covers any other
+// period the user actually asks for. average_order_value and
+// top_products reuse answer_business_question's own fixed queries,
+// same as getSalesSummary above, since those two are company-wide
+// totals, not scoped to a single month.
+export async function getDashboardOverview(client: Client, orgId: string): Promise<DashboardOverview> {
+  const periodResult = await client.query<{ revenue: string | null; order_count: string }>(
+    `select
+       coalesce(sum(oi.quantity * oi.unit_price), 0) as revenue,
+       count(distinct o.order_id) as order_count
+     from orders o
+     join order_items oi on oi.org_id = o.org_id and oi.order_id = o.order_id
+     where o.org_id = $1
+       and o.order_date >= date_trunc('month', current_date)`,
+    [orgId],
+  );
+  const [averageRow] = await answerBusinessQuestion(client, "average_order_value", orgId);
+  const [topProductRow] = await answerBusinessQuestion(client, "top_products", orgId);
+  const period = periodResult.rows[0]!;
+  return {
+    revenueThisMonth: period.revenue ?? "0",
+    ordersThisMonth: Number(period.order_count),
+    averageOrderValue: String(averageRow?.average_order_value ?? "0"),
+    topProduct: typeof topProductRow?.name === "string" ? topProductRow.name : null,
+  };
+}
+
 export interface NewOrderItem {
   productName: string;
   quantity: number;

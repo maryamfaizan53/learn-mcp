@@ -514,8 +514,8 @@ describe("cross-tenant isolation through the real tool surface", () => {
     // did land in its own company, not a shared one.
     const membersA = await callTool(tokenA, "list_company_members", {});
     const membersB = await callTool(tokenB, "list_company_members", {});
-    expect((membersA.result?.structuredContent as { members: unknown[] }).members).toHaveLength(1);
-    expect((membersB.result?.structuredContent as { members: unknown[] }).members).toHaveLength(1);
+    expect((membersA.result?.structuredContent as { rows: unknown[] }).rows).toHaveLength(1);
+    expect((membersB.result?.structuredContent as { rows: unknown[] }).rows).toHaveLength(1);
 
     const ordersForB = await callTool(tokenB, "list_orders", {});
     expect((ordersForB.result?.structuredContent as { rows: unknown[] } | undefined)?.rows ?? []).toHaveLength(0);

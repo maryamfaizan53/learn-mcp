@@ -7,6 +7,8 @@ import { z } from "zod";
 import formHtml from "./generated/widgets/form";
 import tableHtml from "./generated/widgets/table";
 import chartHtml from "./generated/widgets/chart";
+import kpiCardHtml from "./generated/widgets/kpi-card";
+import reportHtml from "./generated/widgets/report";
 import { getAuth, getMcpResource } from "./auth";
 import { readCompanySettings, writeCompanySettings } from "./company";
 import { PLAYBOOK_FIELD_MAX_LENGTH, writeCompanyPlaybook } from "./playbook";
@@ -39,6 +41,7 @@ import {
   OrderValidationError,
   SUMMARY_GROUP_BY,
   createOrder,
+  getDashboardOverview,
   getSalesSummary,
   listOrders,
   type CreatedOrder,
@@ -85,6 +88,24 @@ declare global {
 }
 
 const ROW_SCHEMA = z.record(z.string(), z.unknown());
+
+// Shared by every tool that renders as the Report widget
+// (get_import_status, get_report_status, approve_report) - see
+// widgets/report.tsx for the matching React side of this contract.
+// Each action calls back through app.callServerTool, the same pattern
+// the Form widget uses for create_order.
+const REPORT_ACTION_SCHEMA = z.object({
+  label: z.string(),
+  tool: z.string(),
+  arguments: z.record(z.string(), z.unknown()).optional(),
+});
+
+const REPORT_WIDGET_SCHEMA = z.object({
+  title: z.string(),
+  status: z.enum(["pending", "running", "waiting_approval", "approved", "done", "failed"]),
+  summary: z.string().optional(),
+  actions: z.array(REPORT_ACTION_SCHEMA).optional(),
+});
 
 // Called once per request by createMcpHandler, never reused across requests:
 // nothing about one caller's request may leak into another's through this
@@ -144,13 +165,18 @@ function createServer(): McpServer {
     },
   );
 
-  server.registerTool(
+  registerAppTool(
+    server,
     "list_company_members",
     {
       description:
-        "List every member of your company and their role. Admins only - a non-admin gets a clear error.",
+        "List every member of your company and their role. Admins only - a non-admin gets a clear error. " +
+        "Renders as an interactive table (the same Table widget as list_orders and list_recent_events).",
+      _meta: { ui: { resourceUri: "ui://widgets/table.html" } },
       outputSchema: z.object({
-        members: z.array(z.object({ userId: z.string(), email: z.string(), role: z.string() })),
+        columns: z.array(z.object({ key: z.string(), label: z.string() })),
+        rows: z.array(z.record(z.string(), z.unknown())),
+        nextCursor: z.null(),
       }),
       annotations: { readOnlyHint: true },
     },
@@ -177,7 +203,14 @@ function createServer(): McpServer {
             text: results.map((m) => `${m.email} (${m.role})`).join("\n"),
           },
         ],
-        structuredContent: { members: results },
+        structuredContent: {
+          columns: [
+            { key: "email", label: "Email" },
+            { key: "role", label: "Role" },
+          ],
+          rows: results,
+          nextCursor: null,
+        },
       };
     },
   );
@@ -676,6 +709,44 @@ function createServer(): McpServer {
     },
   );
 
+  registerAppTool(
+    server,
+    "get_dashboard_overview",
+    {
+      description:
+        "A quick snapshot of how your company is doing: this month's revenue and order count, plus " +
+        "your overall average order value and best-selling product. Renders as a KPI card. Use this " +
+        "for a general 'how are we doing' question; use get_sales_summary for a breakdown by month, " +
+        "product or customer, or answer_business_question for a specific named figure, instead.",
+      _meta: { ui: { resourceUri: "ui://widgets/kpi-card.html" } },
+      outputSchema: z.object({
+        stats: z.array(z.object({ label: z.string(), value: z.string(), hint: z.string().optional() })),
+      }),
+      annotations: { readOnlyHint: true },
+    },
+    async () => {
+      const ctx = getTenantContext();
+      const overview = await forTenant(ctx, (client) => getDashboardOverview(client, ctx.orgId));
+      const stats = [
+        { label: "Revenue this month", value: overview.revenueThisMonth },
+        { label: "Orders this month", value: String(overview.ordersThisMonth) },
+        { label: "Average order value", value: overview.averageOrderValue },
+        { label: "Top product", value: overview.topProduct ?? "No orders yet" },
+      ];
+      return {
+        content: [
+          {
+            type: "text",
+            text:
+              `Revenue this month: ${overview.revenueThisMonth}. Orders this month: ${overview.ordersThisMonth}. ` +
+              `Average order value: ${overview.averageOrderValue}. Top product: ${overview.topProduct ?? "none yet"}.`,
+          },
+        ],
+        structuredContent: { stats },
+      };
+    },
+  );
+
   server.registerTool(
     "create_order",
     {
@@ -963,24 +1034,20 @@ function createServer(): McpServer {
     },
   );
 
-  server.registerTool(
+  registerAppTool(
+    server,
     "get_import_status",
     {
       description:
         "Check progress on a bulk_import_orders call: how many rows are done, how many failed and why " +
         "(up to 10 failure reasons, since a bad CSV can fail many rows the same way), and whether the " +
-        "import has finished. Only reports imports started by your own company.",
+        "import has finished. Only reports imports started by your own company. Renders as a report " +
+        "card (the same Report widget as get_report_status).",
       inputSchema: {
         importId: z.string().min(1).describe("The importId returned by bulk_import_orders."),
       },
-      outputSchema: z.object({
-        importId: z.string(),
-        totalRows: z.number(),
-        rowsDone: z.number(),
-        rowsFailed: z.number(),
-        finished: z.boolean(),
-        failures: z.array(z.object({ rowNumber: z.number(), error: z.string() })),
-      }),
+      _meta: { ui: { resourceUri: "ui://widgets/report.html" } },
+      outputSchema: REPORT_WIDGET_SCHEMA,
       annotations: { readOnlyHint: true },
     },
     async ({ importId }) => {
@@ -992,16 +1059,25 @@ function createServer(): McpServer {
           isError: true,
         };
       }
+      const summary =
+        `${status.rowsDone} done, ${status.rowsFailed} failed out of ${status.totalRows}` +
+        (status.failures.length > 0
+          ? `. First failure: row ${status.failures[0]!.rowNumber} - ${status.failures[0]!.error}`
+          : "");
       return {
         content: [
           {
             type: "text",
             text: status.finished
-              ? `Import ${importId} finished: ${status.rowsDone} done, ${status.rowsFailed} failed out of ${status.totalRows}.`
-              : `Import ${importId} in progress: ${status.rowsDone} done, ${status.rowsFailed} failed out of ${status.totalRows} so far.`,
+              ? `Import ${importId} finished: ${summary}.`
+              : `Import ${importId} in progress: ${summary} so far.`,
           },
         ],
-        structuredContent: status,
+        structuredContent: {
+          title: `Import ${importId}`,
+          status: status.finished ? "done" : "running",
+          summary,
+        },
       };
     },
   );
@@ -1042,27 +1118,21 @@ function createServer(): McpServer {
     },
   );
 
-  server.registerTool(
+  registerAppTool(
+    server,
     "get_report_status",
     {
       description:
         "Check on a sales report started with start_sales_report: its overall status (queued, running, " +
         "waiting for approval, complete, or errored), and once the numbers are computed, the report " +
-        "itself. Only reports your own company's runs; a run ID from another company is refused.",
+        "itself. Only reports your own company's runs; a run ID from another company is refused. " +
+        "Renders as a report card (the same Report widget as get_import_status), with an Approve " +
+        "button once it's waiting for your approval.",
       inputSchema: {
         runId: z.string().min(1).describe("The runId returned by start_sales_report."),
       },
-      outputSchema: z.object({
-        runId: z.string(),
-        status: z.string(),
-        year: z.number().optional(),
-        orderCount: z.number().optional(),
-        monthly: z.array(z.object({ label: z.string(), total: z.string() })).optional(),
-        topProducts: z.array(z.object({ label: z.string(), total: z.string() })).optional(),
-        topCustomers: z.array(z.object({ label: z.string(), total: z.string() })).optional(),
-        approved: z.boolean().optional(),
-        published: z.boolean().optional(),
-      }),
+      _meta: { ui: { resourceUri: "ui://widgets/report.html" } },
+      outputSchema: REPORT_WIDGET_SCHEMA,
       annotations: { readOnlyHint: true },
     },
     async ({ runId }) => {
@@ -1076,23 +1146,34 @@ function createServer(): McpServer {
       }
 
       const instance = await env.GENERATE_SALES_REPORT.get(runId);
-      const { status } = await instance.status();
+      const { status: engineStatus } = await instance.status();
       const stored = await forTenant(ctx, (client) => getStoredReport(client, ctx.orgId, runId));
+      const title = `Sales report ${runId}`;
 
       if (!stored?.summary) {
+        // The Workflow's own status strings (queued/running/paused/...)
+        // aren't the widget's fixed vocabulary - only "errored"/
+        // "terminated" need a distinct state (failed); every other
+        // in-progress value reads the same to the user: still working.
+        const failed = engineStatus === "errored" || engineStatus === "terminated";
         return {
-          content: [{ type: "text", text: `Report ${runId} status: ${status}. The numbers aren't ready yet.` }],
-          structuredContent: { runId, status },
+          content: [{ type: "text", text: `Report ${runId} status: ${engineStatus}. The numbers aren't ready yet.` }],
+          structuredContent: {
+            title,
+            status: failed ? "failed" : "running",
+            summary: `Engine status: ${engineStatus}.`,
+          },
         };
       }
 
       const { summary } = stored;
+      const reportStatus = stored.published ? "done" : stored.approved ? "approved" : "waiting_approval";
       return {
         content: [
           {
             type: "text",
             text:
-              `Report ${runId} (${summary.year}) status: ${status}. ${summary.orderCount} orders. ` +
+              `Report ${runId} (${summary.year}) status: ${engineStatus}. ${summary.orderCount} orders. ` +
               (stored.published
                 ? "Approved and published."
                 : stored.approved
@@ -1101,31 +1182,32 @@ function createServer(): McpServer {
           },
         ],
         structuredContent: {
-          runId,
-          status,
-          year: summary.year,
-          orderCount: summary.orderCount,
-          monthly: summary.monthly,
-          topProducts: summary.topProducts,
-          topCustomers: summary.topCustomers,
-          approved: stored.approved,
-          published: stored.published,
+          title,
+          status: reportStatus,
+          summary: `${summary.year}: ${summary.orderCount} orders.`,
+          actions:
+            reportStatus === "waiting_approval"
+              ? [{ label: "Approve", tool: "approve_report", arguments: { runId } }]
+              : undefined,
         },
       };
     },
   );
 
-  server.registerTool(
+  registerAppTool(
+    server,
     "approve_report",
     {
       description:
         "Approve a finished sales report so it gets published. The report's run must already have " +
         "computed its numbers (check with get_report_status first) and still be waiting for approval - " +
-        "approving twice, or approving after the wait has timed out, has no effect.",
+        "approving twice, or approving after the wait has timed out, has no effect. Renders as a report " +
+        "card (the same Report widget as get_report_status).",
       inputSchema: {
         runId: z.string().min(1).describe("The runId returned by start_sales_report."),
       },
-      outputSchema: z.object({ runId: z.string(), sent: z.boolean() }),
+      _meta: { ui: { resourceUri: "ui://widgets/report.html" } },
+      outputSchema: REPORT_WIDGET_SCHEMA,
     },
     async ({ runId }) => {
       const ctx = getTenantContext();
@@ -1145,7 +1227,11 @@ function createServer(): McpServer {
 
       return {
         content: [{ type: "text", text: `Sent approval for report ${runId}.` }],
-        structuredContent: { runId, sent: true },
+        structuredContent: {
+          title: `Sales report ${runId}`,
+          status: "approved",
+          summary: "Approval sent - call get_report_status to confirm it published.",
+        },
       };
     },
   );
@@ -1179,17 +1265,24 @@ function createServer(): McpServer {
     },
   );
 
-  server.registerTool(
+  registerAppTool(
+    server,
     "list_recent_events",
     {
       description:
         "List your company's most recent domain events (order.created, sales.threshold_reached) - the " +
         "fallback for clients that don't support the MCP Events extension yet. Returns the same events " +
-        "subscriptions/listen would, newest first, up to 50.",
+        "subscriptions/listen would, newest first, up to 50. Renders as an interactive table (the same " +
+        "Table widget as list_orders and list_company_members).",
+      _meta: { ui: { resourceUri: "ui://widgets/table.html" } },
       inputSchema: {
         limit: z.number().int().min(1).max(50).default(20).describe("How many recent events to return."),
       },
-      outputSchema: z.object({ events: z.array(EVENT_SCHEMA) }),
+      outputSchema: z.object({
+        columns: z.array(z.object({ key: z.string(), label: z.string() })),
+        rows: z.array(z.record(z.string(), z.unknown())),
+        nextCursor: z.null(),
+      }),
       annotations: { readOnlyHint: true },
     },
     async ({ limit }) => {
@@ -1202,7 +1295,21 @@ function createServer(): McpServer {
             text: events.length === 0 ? "No events yet." : `${events.length} recent event${events.length === 1 ? "" : "s"}.`,
           },
         ],
-        structuredContent: { events },
+        structuredContent: {
+          columns: [
+            { key: "type", label: "Event" },
+            { key: "createdAt", label: "When" },
+            { key: "details", label: "Details" },
+          ],
+          rows: events.map((e) => ({
+            type: e.type,
+            createdAt: e.createdAt,
+            details: Object.entries(e.payload)
+              .map(([key, value]) => `${key}: ${value}`)
+              .join(", "),
+          })),
+          nextCursor: null,
+        },
       };
     },
   );
@@ -1425,6 +1532,26 @@ function createServer(): McpServer {
     { description: "An interactive form to create a new order." },
     async () => ({
       contents: [{ uri: "ui://widgets/form.html", mimeType: RESOURCE_MIME_TYPE, text: formHtml }],
+    }),
+  );
+
+  registerAppResource(
+    server,
+    "KPI Card",
+    "ui://widgets/kpi-card.html",
+    { description: "A compact grid of labeled numeric stats." },
+    async () => ({
+      contents: [{ uri: "ui://widgets/kpi-card.html", mimeType: RESOURCE_MIME_TYPE, text: kpiCardHtml }],
+    }),
+  );
+
+  registerAppResource(
+    server,
+    "Report",
+    "ui://widgets/report.html",
+    { description: "A job/report status card, with an action button when one applies." },
+    async () => ({
+      contents: [{ uri: "ui://widgets/report.html", mimeType: RESOURCE_MIME_TYPE, text: reportHtml }],
     }),
   );
 
