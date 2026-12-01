@@ -6,7 +6,7 @@
   "scripts": {
     "build:widgets": "tsx scripts/build-widgets.ts",
     "dev": "npm run build:widgets && wrangler dev --env-file=.dev.vars",
-    "test": "npm run build:widgets && vitest run",
+    "test": "npm run build:widgets && vitest run && bash scripts/check-secrets.sh",
     "deploy": "npm run build:widgets && wrangler deploy",
     "migrate": "tsx db/migrate.ts",
     "query": "tsx db/query.ts",

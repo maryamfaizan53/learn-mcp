@@ -45,6 +45,7 @@ import {
 } from "./orders";
 import { resolveTier, type TenantContext } from "./tenant";
 import { enforceRateLimit, getUserStateStub } from "./user-state";
+import { requireConfirmation, verifyConfirmRequestState } from "./confirm";
 import { getStoredReport, recordReportRun, reportRunBelongsToOrg } from "./reports";
 import {
   EVENT_TYPES,
@@ -90,10 +91,17 @@ const ROW_SCHEMA = z.record(z.string(), z.unknown());
 // db.ts once this step's own tools land), not here, so every copy of this
 // Worker sees the same data.
 function createServer(): McpServer {
-  const server = new McpServer({
-    name: "learn-mcp-step-16",
-    version: "0.1.0",
-  });
+  const server = new McpServer(
+    { name: "learn-mcp-step-16", version: "0.1.0" },
+    {
+      // Runs before any tool handler on every retried multi-round-trip
+      // call (see src/confirm.ts) - a requestState that fails HMAC
+      // verification, has expired, or was bound to a different
+      // company/user is rejected by the SDK itself, before
+      // requireConfirmation's own payload check ever runs.
+      requestState: { verify: verifyConfirmRequestState },
+    },
+  );
 
   attachSkills(server);
 
@@ -408,7 +416,7 @@ function createServer(): McpServer {
       },
       outputSchema: z.object({ removed: z.boolean() }),
     },
-    async ({ email }) => {
+    async ({ email }, mcpCtx) => {
       const ctx = getTenantContext();
       const rateLimited = await enforceRateLimit(ctx);
       if (rateLimited) return rateLimited;
@@ -436,6 +444,20 @@ function createServer(): McpServer {
           isError: true,
         };
       }
+      // Destructive and not easily undone (the removed member loses
+      // access immediately, per the tool's own description) - confirmed
+      // through the real 2026-07-28 multi-round-trip pattern, sealed to
+      // this exact company, user, tool name and email, with a 5-minute
+      // expiry (see src/confirm.ts). A confirmation minted for a
+      // different email, a different admin, or a different company
+      // fails this check and a fresh one is asked for instead.
+      const needsConfirmation = await requireConfirmation(
+        mcpCtx,
+        "remove_member",
+        { email },
+        `Remove ${email} from your company? They will lose access on their very next call. Reply with confirmed: true to proceed.`,
+      );
+      if (needsConfirmation) return needsConfirmation;
       // removeMember's own organization-plugin endpoint requires a real
       // Better Auth session (requireHeaders + orgSessionMiddleware,
       // confirmed by reading its source) - not available here, same reason
