@@ -215,10 +215,10 @@
       // this step's own step-18 branch, which the base config above
       // uses directly) - see NOTES.md for the real ids.
       "hyperdrive": [
-        { "binding": "HYPERDRIVE", "id": "REPLACE_WITH_STEP18_STAGING_SHARED_HYPERDRIVE_ID" },
-        { "binding": "HYPERDRIVE_ENTERPRISE", "id": "REPLACE_WITH_STEP18_STAGING_ENTERPRISE_HYPERDRIVE_ID" }
+        { "binding": "HYPERDRIVE", "id": "34737ef777294a2f8c08a6cb43fc99aa" },
+        { "binding": "HYPERDRIVE_ENTERPRISE", "id": "8cd3156ef1bd415db01bef78a77e7d23" }
       ],
-      "kv_namespaces": [{ "binding": "SETTINGS_CACHE", "id": "REPLACE_WITH_STEP18_STAGING_SETTINGS_KV_ID" }],
+      "kv_namespaces": [{ "binding": "SETTINGS_CACHE", "id": "80fa666b3ce6439f8ce301c9891f6647" }],
       "queues": {
         "producers": [
           { "queue": "learn-mcp-step-18-staging-order-imports", "binding": "ORDER_IMPORTS" },
@@ -269,7 +269,15 @@
       // sibling of step-18-staging's branch (both children of step-18
       // itself), never the same branch as staging: a bad migration or
       // a load test against staging must never touch production's
-      // rows. See NOTES.md for the real ids.
+      // rows. NOT YET REAL IDS: Cloudflare's account-wide Hyperdrive
+      // limit (10 configs) was already full of real, live earlier
+      // steps (14-17) plus staging's own 2 by the time this step
+      // needed production's pair - see NOTES.md for the full account.
+      // This config is correct, real code (dry-run verified against
+      // Wrangler's own parser), but this environment has not actually
+      // been deployed. Replace these two ids and the KV id below,
+      // then `wrangler deploy --env production`, once two Hyperdrive
+      // slots are free (e.g. retiring an earlier step for real).
       "hyperdrive": [
         { "binding": "HYPERDRIVE", "id": "REPLACE_WITH_STEP18_PRODUCTION_SHARED_HYPERDRIVE_ID" },
         { "binding": "HYPERDRIVE_ENTERPRISE", "id": "REPLACE_WITH_STEP18_PRODUCTION_ENTERPRISE_HYPERDRIVE_ID" }
