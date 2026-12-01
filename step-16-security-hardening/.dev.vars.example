@@ -9,6 +9,12 @@
 # sharing this secret too). Generate one with: openssl rand -base64 32
 BETTER_AUTH_SECRET=replace-with-a-real-random-secret-at-least-32-chars
 
+# Seals the requestState every destructive tool's confirmation step
+# mints (createRequestStateCodec, src/confirm.ts). Unlike
+# BETTER_AUTH_SECRET this does NOT need to match any other step or
+# environment - generate a fresh one with: openssl rand -base64 32
+REQUEST_STATE_HMAC_KEY=replace-with-a-real-random-secret-at-least-32-chars
+
 # The owner role's (neondb_owner) connection string for your step-16-dev
 # branch's SHARED database, used only by db/migrate.ts, db/query.ts,
 # db/seed-my-company.ts and db/embed.ts.
