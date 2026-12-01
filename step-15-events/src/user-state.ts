@@ -1,4 +1,5 @@
 import { DurableObject, env } from "cloudflare:workers";
+import { EVENT_TYPES, type EventType } from "./events";
 import type { TenantContext } from "./tenant";
 import { tenantObjectName } from "./tenant";
 
@@ -98,6 +99,28 @@ export class UserState extends DurableObject {
   // inactivity, never a stale timer from an already-cleared draft.
   async alarm(): Promise<void> {
     await this.ctx.storage.delete("draft");
+  }
+
+  // Which event types this user wants delivered through
+  // subscriptions/listen, and how far they've already read - both
+  // per-user, since two people signed into the same company can want
+  // different things and be at different points in the event log. The
+  // events themselves live durably in Neon (src/events.ts); this
+  // object holds only where in that log this one user has gotten to.
+  // Defaults to both known types so a user who never calls
+  // subscribe_events still gets everything, the more useful default.
+  async getEventSubscription(): Promise<{ types: EventType[]; lastSeenAt: string | null }> {
+    const types = (await this.ctx.storage.get<EventType[]>("subscribedEventTypes")) ?? [...EVENT_TYPES];
+    const lastSeenAt = (await this.ctx.storage.get<string>("lastSeenEventAt")) ?? null;
+    return { types, lastSeenAt };
+  }
+
+  async setEventSubscription(types: EventType[]): Promise<void> {
+    await this.ctx.storage.put("subscribedEventTypes", types);
+  }
+
+  async advanceEventCursor(lastSeenAt: string): Promise<void> {
+    await this.ctx.storage.put("lastSeenEventAt", lastSeenAt);
   }
 }
 
