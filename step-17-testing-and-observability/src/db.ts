@@ -1,4 +1,4 @@
-import { env } from "cloudflare:workers";
+import { env, tracing } from "cloudflare:workers";
 import { Client } from "pg";
 import type { TenantContext } from "./tenant";
 
@@ -21,14 +21,23 @@ declare global {
 // TCP connection kept open across requests risks the isolate holding a
 // dead or reused socket, and Hyperdrive is what makes connecting fresh
 // every time affordable despite that.
+// The one place every Neon call in this server passes through, so
+// this is also the one place to put a custom span (book field guide
+// F7 / Cloudflare's own custom-spans doc) - every tool, queue consumer
+// and Workflow step that touches the database shows up under one
+// "neon.query" span in Workers traces, without instrumenting each
+// caller separately.
 async function withClient<T>(binding: Hyperdrive, fn: (client: Client) => Promise<T>): Promise<T> {
-  const client = new Client({ connectionString: binding.connectionString });
-  await client.connect();
-  try {
-    return await fn(client);
-  } finally {
-    await client.end();
-  }
+  return tracing.startActiveSpan("neon.query", async (span) => {
+    const client = new Client({ connectionString: binding.connectionString });
+    await client.connect();
+    try {
+      return await fn(client);
+    } finally {
+      span.setAttribute("neon.database", binding.database);
+      await client.end();
+    }
+  });
 }
 
 // The shared database's binding, used directly (not through forTenant)

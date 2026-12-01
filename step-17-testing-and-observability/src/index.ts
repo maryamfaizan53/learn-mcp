@@ -1,4 +1,4 @@
-import { env } from "cloudflare:workers";
+import { env, tracing } from "cloudflare:workers";
 import { McpServer } from "@modelcontextprotocol/server";
 import { createMcpHandler } from "agents/mcp/server";
 import { requireMcpAuth } from "@better-auth/mcp";
@@ -937,7 +937,10 @@ function createServer(): McpServer {
       for (let start = 0; start < rows.length; start += IMPORT_BATCH_SIZE) {
         batches.push({ envelope, importId, rows: rows.slice(start, start + IMPORT_BATCH_SIZE) });
       }
-      await env.ORDER_IMPORTS.sendBatch(batches.map((body) => ({ body })));
+      await tracing.startActiveSpan("queue.send order-imports", (span) => {
+        span.setAttribute("queue.batch_count", batches.length);
+        return env.ORDER_IMPORTS.sendBatch(batches.map((body) => ({ body })));
+      });
 
       return {
         content: [
@@ -1012,7 +1015,10 @@ function createServer(): McpServer {
       const rateLimited = await enforceRateLimit(ctx);
       if (rateLimited) return rateLimited;
 
-      const instance = await env.GENERATE_SALES_REPORT.create({ params: { envelope: buildEnvelope(ctx), year } });
+      const instance = await tracing.startActiveSpan("workflow.create generate-sales-report", (span) => {
+        span.setAttribute("workflow.year", year);
+        return env.GENERATE_SALES_REPORT.create({ params: { envelope: buildEnvelope(ctx), year } });
+      });
       await forTenant(ctx, (client) => recordReportRun(client, ctx.orgId, instance.id, ctx.userId, year));
 
       return {
@@ -1600,7 +1606,10 @@ async function publishOrderEvents(ctx: TenantContext, order: CreatedOrder, order
     }
   }
 
-  await env.EVENTS.sendBatch(messages.map((body) => ({ body })));
+  await tracing.startActiveSpan("queue.send events", (span) => {
+    span.setAttribute("queue.batch_count", messages.length);
+    return env.EVENTS.sendBatch(messages.map((body) => ({ body })));
+  });
 }
 
 // The only place an event row is ever written to Neon. Re-resolves
