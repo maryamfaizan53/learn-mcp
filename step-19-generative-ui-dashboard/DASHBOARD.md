@@ -32,6 +32,17 @@ order value, top product) is the only net-new tool this design needs. Everything
 an existing tool, pointing a few more of them at a widget via `_meta.ui.resourceUri`
 (`list_company_members` and `list_recent_events` currently return plain text only).
 
+**Built in this prompt**: `widgets/lib/` (`useWidgetData.ts`, `theme.ts`, `components.tsx`)
+and all five widget files (`table.tsx`, `chart.tsx`, `form.tsx`, `kpi-card.tsx`,
+`report.tsx`). `list_orders` was updated to feed the generic Table contract -
+`{ columns: Array<{key, label}>, rows: Array<Record<string, unknown>>, nextCursor }` -
+instead of a fixed `{orders, nextCursor}` shape, so the same Table widget can later also serve
+`list_company_members` and `list_recent_events` without changing the widget itself. The Report
+widget's contract is `{ title, status, summary?, actions?: Array<{label, tool, arguments?}> }`,
+where each action calls back through `app.callServerTool` (the same pattern Form already uses
+for `create_order`). `get_dashboard_overview`, and pointing `list_company_members`/
+`list_recent_events` at Table and the report tools at Report, are still open - that's prompt 4.
+
 ## Ten example intents
 
 | # | Example user request | Tool(s) called | Skill | Widget |

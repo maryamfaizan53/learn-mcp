@@ -1,14 +1,20 @@
 import { createRoot } from "react-dom/client";
-import { useApp, useHostStyles } from "@modelcontextprotocol/ext-apps/react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useWidgetData } from "./lib/useWidgetData";
+import { StateMessage } from "./lib/components";
+import { injectStyle } from "./lib/theme";
 
-// Rendered for new_order_form. Unlike OrdersTable/SalesChart (which only
-// display what their linked tool already returned), this widget calls a
+// Rendered for new_order_form. Unlike Table/Chart (which only display
+// what their linked tool already returned), this widget calls a
 // DIFFERENT tool - create_order - back through the host once the user
 // submits, via app.callServerTool. create_order itself re-checks the
 // caller's company on every call (getTenantContext(), never a widget
 // argument), so this widget can't create an order for any company but
 // the one its own token was issued for, no matter what it sends.
+interface OrderFormResult {
+  today: string;
+}
+
 interface ItemRow {
   productName: string;
   quantity: string;
@@ -18,33 +24,26 @@ function emptyItem(): ItemRow {
   return { productName: "", quantity: "1" };
 }
 
-function OrderForm() {
+function Form() {
+  const { status, error, data, app } = useWidgetData<OrderFormResult>("Form");
   const [customerName, setCustomerName] = useState("");
   const [orderDate, setOrderDate] = useState("");
   const [items, setItems] = useState<ItemRow[]>([emptyItem()]);
-  const [status, setStatus] = useState<{ kind: "idle" | "submitting" | "ok" | "error"; message?: string }>({
+  const [submitStatus, setSubmitStatus] = useState<{ kind: "idle" | "submitting" | "ok" | "error"; message?: string }>({
     kind: "idle",
   });
 
-  const { app, isConnected, error } = useApp({
-    appInfo: { name: "OrderForm", version: "1.0.0" },
-    capabilities: {},
-    onAppCreated: (app) => {
-      app.ontoolresult = ({ structuredContent }) => {
-        const today = (structuredContent as { today?: string } | undefined)?.today;
-        if (today) setOrderDate(today);
-      };
-    },
-  });
+  useEffect(() => {
+    if (data?.today) setOrderDate(data.today);
+  }, [data]);
 
-  useHostStyles(app, app?.getHostContext());
-
-  if (error) return <div className="state">Couldn't connect: {error.message}</div>;
-  if (!isConnected) return <div className="state">Connecting…</div>;
+  if (status === "connecting" || status === "error") {
+    return <StateMessage status={status} error={error} waitingText="Waiting for form data…" />;
+  }
 
   async function submit() {
     if (!app) return;
-    setStatus({ kind: "submitting" });
+    setSubmitStatus({ kind: "submitting" });
     try {
       const result = await app.callServerTool({
         name: "create_order",
@@ -58,15 +57,15 @@ function OrderForm() {
       });
       const text = result.content.find((c) => c.type === "text")?.text ?? "";
       if (result.isError) {
-        setStatus({ kind: "error", message: text });
+        setSubmitStatus({ kind: "error", message: text });
         return;
       }
-      setStatus({ kind: "ok", message: text });
+      setSubmitStatus({ kind: "ok", message: text });
       app.sendMessage({ role: "user", content: [{ type: "text", text }] });
       setCustomerName("");
       setItems([emptyItem()]);
     } catch (err) {
-      setStatus({ kind: "error", message: err instanceof Error ? err.message : "Something went wrong." });
+      setSubmitStatus({ kind: "error", message: err instanceof Error ? err.message : "Something went wrong." });
     }
   }
 
@@ -111,21 +110,18 @@ function OrderForm() {
         <button
           type="button"
           onClick={submit}
-          disabled={status.kind === "submitting" || customerName.trim().length === 0}
+          disabled={submitStatus.kind === "submitting" || customerName.trim().length === 0}
         >
-          {status.kind === "submitting" ? "Creating…" : "Create order"}
+          {submitStatus.kind === "submitting" ? "Creating…" : "Create order"}
         </button>
       </div>
-      {status.kind === "ok" && <div className="status ok">{status.message}</div>}
-      {status.kind === "error" && <div className="status error">{status.message}</div>}
+      {submitStatus.kind === "ok" && <div className="status ok">{submitStatus.message}</div>}
+      {submitStatus.kind === "error" && <div className="status error">{submitStatus.message}</div>}
     </div>
   );
 }
 
-const styleTag = document.createElement("style");
-styleTag.textContent = `
-  html, body { margin: 0; background: transparent; color-scheme: light dark; font-family: system-ui, sans-serif; }
-  #root { padding: 10px; font-size: 13px; }
+injectStyle(`
   .field { display: block; margin-bottom: 10px; color: var(--color-text-secondary, #5a6270); }
   .field input { display: block; width: 100%; margin-top: 4px; padding: 6px 8px; box-sizing: border-box;
     border: 1px solid var(--color-border-default, #e3e6ea); border-radius: 6px; font-size: 13px;
@@ -144,8 +140,6 @@ styleTag.textContent = `
   .status { margin-top: 10px; padding: 8px 10px; border-radius: 6px; font-size: 13px; }
   .status.ok { background: rgba(80, 180, 100, 0.15); color: #2a7a3f; }
   .status.error { background: rgba(220, 70, 70, 0.12); color: #a62b2b; }
-  .state { padding: 12px; color: var(--color-text-secondary, #5a6270); font-size: 13px; }
-`;
-document.head.appendChild(styleTag);
+`);
 
-createRoot(document.getElementById("root")!).render(<OrderForm />);
+createRoot(document.getElementById("root")!).render(<Form />);

@@ -4,9 +4,9 @@ import { createMcpHandler } from "agents/mcp/server";
 import { requireMcpAuth } from "@better-auth/mcp";
 import { RESOURCE_MIME_TYPE, registerAppResource, registerAppTool } from "@modelcontextprotocol/ext-apps/server";
 import { z } from "zod";
-import orderFormHtml from "./generated/widgets/order-form";
-import ordersTableHtml from "./generated/widgets/orders-table";
-import salesChartHtml from "./generated/widgets/sales-chart";
+import formHtml from "./generated/widgets/form";
+import tableHtml from "./generated/widgets/table";
+import chartHtml from "./generated/widgets/chart";
 import { getAuth, getMcpResource } from "./auth";
 import { readCompanySettings, writeCompanySettings } from "./company";
 import { PLAYBOOK_FIELD_MAX_LENGTH, writeCompanyPlaybook } from "./playbook";
@@ -592,7 +592,7 @@ function createServer(): McpServer {
         "Each row is one order's summary (customer, item count, total) - call get_order_details-style " +
         "questions through answer_business_question for deeper analysis, not this tool. Pass the " +
         "previous call's nextCursor to get the next page; a null nextCursor means there are no more.",
-      _meta: { ui: { resourceUri: "ui://widgets/orders-table.html" } },
+      _meta: { ui: { resourceUri: "ui://widgets/table.html" } },
       inputSchema: {
         fromDate: z.iso.date().optional().describe("Only orders on or after this date (YYYY-MM-DD)."),
         toDate: z.iso.date().optional().describe("Only orders on or before this date (YYYY-MM-DD)."),
@@ -601,16 +601,15 @@ function createServer(): McpServer {
         cursor: z.string().optional().describe("Pass the nextCursor from a previous call to get the next page."),
         limit: z.number().int().min(1).max(50).default(20).describe("Page size, 1 to 50."),
       },
+      // The generic Table widget (widgets/table.tsx, shared with
+      // list_company_members and list_recent_events) takes an explicit
+      // column list plus plain rows, rather than a fixed Order shape -
+      // listOrders() in src/orders.ts still returns its own typed
+      // OrderListResult; only this tool boundary reshapes it for the
+      // widget.
       outputSchema: z.object({
-        orders: z.array(
-          z.object({
-            orderId: z.string(),
-            orderDate: z.string(),
-            customerName: z.string(),
-            itemCount: z.number(),
-            orderTotal: z.string(),
-          }),
-        ),
+        columns: z.array(z.object({ key: z.string(), label: z.string() })),
+        rows: z.array(z.record(z.string(), z.unknown())),
         nextCursor: z.string().nullable(),
       }),
       annotations: { readOnlyHint: true },
@@ -632,7 +631,17 @@ function createServer(): McpServer {
                     .join("\n"),
           },
         ],
-        structuredContent: result,
+        structuredContent: {
+          columns: [
+            { key: "orderId", label: "Order" },
+            { key: "orderDate", label: "Date" },
+            { key: "customerName", label: "Customer" },
+            { key: "itemCount", label: "Items" },
+            { key: "orderTotal", label: "Total" },
+          ],
+          rows: result.orders,
+          nextCursor: result.nextCursor,
+        },
       };
     },
   );
@@ -645,7 +654,7 @@ function createServer(): McpServer {
         "Totals for your company's sales, grouped by month, product or customer. Renders as a bar " +
         "chart. Use this for a quick summary; use answer_business_question for one of the other named " +
         "questions (averages, largest order, revenue by city or category).",
-      _meta: { ui: { resourceUri: "ui://widgets/sales-chart.html" } },
+      _meta: { ui: { resourceUri: "ui://widgets/chart.html" } },
       inputSchema: {
         groupBy: z.enum(SUMMARY_GROUP_BY).describe("How to group the totals."),
       },
@@ -1362,11 +1371,11 @@ function createServer(): McpServer {
     },
   );
 
-  // Opens the OrderForm widget. Returns only today's date (so the
-  // widget can prefill it) - never any company data, since the widget
-  // doesn't display anything until the user submits, at which point
-  // it calls create_order directly (see widgets/order-form.tsx), which
-  // re-checks the caller's company itself.
+  // Opens the Form widget. Returns only today's date (so the widget
+  // can prefill it) - never any company data, since the widget doesn't
+  // display anything until the user submits, at which point it calls
+  // create_order directly (see widgets/form.tsx), which re-checks the
+  // caller's company itself.
   registerAppTool(
     server,
     "new_order_form",
@@ -1376,7 +1385,7 @@ function createServer(): McpServer {
         "the user fills in the customer, date and items themselves. Use this when the user wants to " +
         "place an order and hasn't already stated every detail in the conversation; call create_order " +
         "directly instead when they have.",
-      _meta: { ui: { resourceUri: "ui://widgets/order-form.html" } },
+      _meta: { ui: { resourceUri: "ui://widgets/form.html" } },
       outputSchema: z.object({ today: z.string() }),
       annotations: { readOnlyHint: true },
     },
@@ -1391,31 +1400,31 @@ function createServer(): McpServer {
 
   registerAppResource(
     server,
-    "Orders Table",
-    "ui://widgets/orders-table.html",
-    { description: "An interactive table of your company's orders." },
+    "Table",
+    "ui://widgets/table.html",
+    { description: "An interactive table. Reused by list_orders, list_company_members and list_recent_events." },
     async () => ({
-      contents: [{ uri: "ui://widgets/orders-table.html", mimeType: RESOURCE_MIME_TYPE, text: ordersTableHtml }],
+      contents: [{ uri: "ui://widgets/table.html", mimeType: RESOURCE_MIME_TYPE, text: tableHtml }],
     }),
   );
 
   registerAppResource(
     server,
-    "Sales Chart",
-    "ui://widgets/sales-chart.html",
+    "Chart",
+    "ui://widgets/chart.html",
     { description: "A bar chart of your company's sales totals." },
     async () => ({
-      contents: [{ uri: "ui://widgets/sales-chart.html", mimeType: RESOURCE_MIME_TYPE, text: salesChartHtml }],
+      contents: [{ uri: "ui://widgets/chart.html", mimeType: RESOURCE_MIME_TYPE, text: chartHtml }],
     }),
   );
 
   registerAppResource(
     server,
-    "Order Form",
-    "ui://widgets/order-form.html",
+    "Form",
+    "ui://widgets/form.html",
     { description: "An interactive form to create a new order." },
     async () => ({
-      contents: [{ uri: "ui://widgets/order-form.html", mimeType: RESOURCE_MIME_TYPE, text: orderFormHtml }],
+      contents: [{ uri: "ui://widgets/form.html", mimeType: RESOURCE_MIME_TYPE, text: formHtml }],
     }),
   );
 

@@ -14,5 +14,5 @@
     "noEmit": true,
     "isolatedModules": true
   },
-  "include": ["*.tsx"]
+  "include": ["*.tsx", "lib/**/*.ts", "lib/**/*.tsx"]
 }

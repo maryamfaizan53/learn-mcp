@@ -143,19 +143,19 @@
     "id": 29,
     "prompt": "Show me our recent orders in a table, newest first.",
     "expectedTool": "list_orders",
-    "expectedWidget": "ui://widgets/orders-table.html"
+    "expectedWidget": "ui://widgets/table.html"
   },
   {
     "id": 30,
     "prompt": "Give me a bar chart of our sales broken down by product this year.",
     "expectedTool": "get_sales_summary",
-    "expectedWidget": "ui://widgets/sales-chart.html"
+    "expectedWidget": "ui://widgets/chart.html"
   },
   {
     "id": 31,
     "prompt": "I need to place an order for a customer - pop open the order form so I can fill it in myself.",
     "expectedTool": "new_order_form",
-    "expectedWidget": "ui://widgets/order-form.html"
+    "expectedWidget": "ui://widgets/form.html"
   },
   {
     "id": 32,

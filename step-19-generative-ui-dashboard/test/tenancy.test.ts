@@ -518,7 +518,7 @@ describe("cross-tenant isolation through the real tool surface", () => {
     expect((membersB.result?.structuredContent as { members: unknown[] }).members).toHaveLength(1);
 
     const ordersForB = await callTool(tokenB, "list_orders", {});
-    expect((ordersForB.result?.structuredContent as { orders: unknown[] } | undefined)?.orders ?? []).toHaveLength(0);
+    expect((ordersForB.result?.structuredContent as { rows: unknown[] } | undefined)?.rows ?? []).toHaveLength(0);
 
     const settingsA = await callTool(tokenA, "update_company_settings", { currency: "EUR" });
     expect(settingsA.result?.isError).not.toBe(true);

@@ -1,6 +1,7 @@
 import { createRoot } from "react-dom/client";
-import { useApp, useHostStyles } from "@modelcontextprotocol/ext-apps/react";
-import { useState } from "react";
+import { useWidgetData } from "./lib/useWidgetData";
+import { StateMessage } from "./lib/components";
+import { injectStyle } from "./lib/theme";
 
 // Rendered for get_sales_summary. Its three groupBy options return
 // different columns (month -> {month, revenue}, product/customer ->
@@ -17,33 +18,20 @@ function labelFor(row: Record<string, unknown>, groupBy: string): string {
   return String(row.name ?? "");
 }
 
-function SalesChart() {
-  const [result, setResult] = useState<SalesSummaryResult | null>(null);
+function Chart() {
+  const { status, error, data } = useWidgetData<SalesSummaryResult>("Chart");
 
-  const { app, isConnected, error } = useApp({
-    appInfo: { name: "SalesChart", version: "1.0.0" },
-    capabilities: {},
-    onAppCreated: (app) => {
-      app.ontoolresult = ({ structuredContent }) => {
-        if (structuredContent) setResult(structuredContent as SalesSummaryResult);
-      };
-    },
-  });
+  if (status !== "ready") return <StateMessage status={status} error={error} waitingText="Waiting for sales data…" />;
+  if (data!.rows.length === 0) return <div className="state">No data yet.</div>;
 
-  useHostStyles(app, app?.getHostContext());
-
-  if (error) return <div className="state">Couldn't connect: {error.message}</div>;
-  if (!isConnected) return <div className="state">Connecting…</div>;
-  if (!result) return <div className="state">Waiting for sales data…</div>;
-  if (result.rows.length === 0) return <div className="state">No data yet.</div>;
-
-  const values = result.rows.map((row) => Number(row.revenue ?? 0));
+  const { rows, groupBy } = data!;
+  const values = rows.map((row) => Number(row.revenue ?? 0));
   const max = Math.max(...values, 1);
 
   return (
     <div>
-      {result.rows.map((row, i) => {
-        const label = labelFor(row, result.groupBy);
+      {rows.map((row, i) => {
+        const label = labelFor(row, groupBy);
         const value = values[i]!;
         return (
           <div className="bar-row" key={label || i}>
@@ -59,17 +47,12 @@ function SalesChart() {
   );
 }
 
-const styleTag = document.createElement("style");
-styleTag.textContent = `
-  html, body { margin: 0; background: transparent; color-scheme: light dark; font-family: system-ui, sans-serif; }
-  #root { padding: 10px; }
+injectStyle(`
   .bar-row { display: grid; grid-template-columns: 110px 1fr 70px; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 13px; }
   .bar-label { color: var(--color-text-primary, #0f1111); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .bar-track { background: var(--color-border-default, #e3e6ea); border-radius: 4px; height: 14px; overflow: hidden; }
   .bar-fill { background: var(--color-accent, #6a5acd); height: 100%; border-radius: 4px; }
   .bar-value { text-align: right; color: var(--color-text-secondary, #5a6270); }
-  .state { padding: 12px; color: var(--color-text-secondary, #5a6270); font-size: 13px; }
-`;
-document.head.appendChild(styleTag);
+`);
 
-createRoot(document.getElementById("root")!).render(<SalesChart />);
+createRoot(document.getElementById("root")!).render(<Chart />);
