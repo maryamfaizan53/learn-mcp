@@ -41,13 +41,21 @@ on conflict(clientId) do nothing;
 ```bash
 npx wrangler d1 execute learn-mcp-step-04-auth --remote --command "
 insert into oauthClientResource (id, clientId, resourceId, createdAt)
-select lower(hex(randomblob(16))), 'eval-client', id, datetime('now') from oauthResource where identifier = 'https://learn-mcp-step-17.<your-subdomain>.workers.dev/mcp'
+values (lower(hex(randomblob(16))), 'eval-client', 'https://learn-mcp-step-17.<your-subdomain>.workers.dev/mcp', datetime('now'))
 on conflict do nothing;
 "
 ```
 
+`oauthClientResource.resourceId` is a foreign key to `oauthResource.identifier` (the URL string
+itself), not to its `id` column — the third command inserts that identifier directly rather than
+looking up an id, which is the mistake the first version of this doc made.
+
 `skipConsent = 1` means the eval script's sign-in goes straight from a session to an authorization
 code, the same way any trusted first-party client would — no `/consent` page to drive.
+
+**PowerShell note**: the backslash-escaped double quotes above (`\"openid\"`) are bash syntax. In
+PowerShell, double the quotes instead (`""openid""`), or the CLI will mis-parse the command and
+throw `Unknown arguments`.
 
 **3. Set these in `.dev.vars`** (never commit a real API key):
 
