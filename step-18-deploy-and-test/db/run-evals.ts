@@ -129,7 +129,23 @@ async function main(): Promise<void> {
     ``,
   ];
   writeFileSync("evals/results.md", lines.join("\n"));
-  console.log(`\n${passed}/${results.length} passed. Written to evals/results.md`);
+  const passRate = passed / results.length;
+  console.log(`\n${passed}/${results.length} passed (${(passRate * 100).toFixed(1)}%). Written to evals/results.md`);
+
+  // EVAL_MIN_PASS_RATE gates a CI release (step 18's own pipeline sets
+  // it before the production approval step): a pass rate below this
+  // fails the job, which blocks the gated deploy from ever being
+  // offered for approval. Default 1.0 (every prompt must pass) when
+  // unset, since this script is also run by hand, where "some of them
+  // failed" should still be visible as a non-zero exit, not silently
+  // accepted.
+  const minPassRate = process.env.EVAL_MIN_PASS_RATE ? Number(process.env.EVAL_MIN_PASS_RATE) : 1;
+  if (passRate < minPassRate) {
+    console.error(
+      `Pass rate ${(passRate * 100).toFixed(1)}% is below the required ${(minPassRate * 100).toFixed(1)}%.`,
+    );
+    process.exit(1);
+  }
 }
 
 main().catch((error) => {
