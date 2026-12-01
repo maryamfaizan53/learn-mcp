@@ -106,21 +106,29 @@ above. Since then, for real:
   it outright (`403 MISSING_OR_NULL_ORIGIN`) — never hit inside `test/auth.test.ts`'s Workers test
   runtime, which calls `worker.fetch()` directly with no real HTTP layer to add one. Fixed by
   sending `Origin: baseURL` on both the sign-up and token-exchange calls.
-- **The actual live run was not completed**: the student has no funded Anthropic API key to spend
-  on it. The fix above was not re-verified end-to-end against the real Claude API as a result — it
-  compiles, and the reasoning for it is sound (confirmed against Better Auth's own documented CSRF
-  behavior), but "the eval script runs clean against a real deployed server" is not something this
-  session actually saw happen. If a key becomes available later, run `npm run evals` once and
+- **The automated live run through the Claude API's MCP connector was not completed**: no funded
+  Anthropic API key was available this session. The `Origin`-header fix above was not re-verified
+  end-to-end against the real Claude API as a result — it compiles, and the reasoning for it is
+  sound (confirmed against Better Auth's own documented CSRF behavior), but "the eval script runs
+  clean against a real deployed server" is not something this session actually saw happen through
+  `db/run-evals.ts` specifically. If a key becomes available later, run `npm run evals` once and
   check it gets past the sign-up step before trusting the rest of the table it produces.
+- **A manual pass in Claude happened instead, and it's real**: this session's own connector to the
+  deployed server, for 6 of the 33 prompts (a spread across tool categories, not all 33, under
+  time constraints) — see `evals/results.md`. All 6 passed, and the run also confirmed, for real,
+  that the deployed server's full stack works: token verification, tenant resolution, the real
+  Neon/Hyperdrive connection (`describe_schema` read the real catalog), and a widget-rendering tool
+  call (`list_orders`, which returned real order data for `ui://widgets/orders-table.html`).
 
 ## Still pending for this step
 
-- **The live eval run** itself, and the manual pass in Claude and ChatGPT the step's checklist
-  also asks for — both blocked on an Anthropic API key, per above.
+- **The rest of the manual pass**: the other 27 of 33 prompts, and ChatGPT (developer mode) —
+  ChatGPT deferred per this course's standing policy of one end-of-course batch pass across every
+  step, not per-step.
+- **The automated Claude API run**, blocked on a funded Anthropic API key, per above.
 - **CI secrets**, as above — not added to the fork's GitHub settings in this session.
 - **Integration/isolation test additions** beyond what step 7-16 already built: the step's own
   plan (prompt 2/3) asks for a fresh pass listing exactly what's tested vs. not across every tool,
   resource, widget, Durable Object, queue consumer, workflow, task and event — not yet written up
   as its own deliverable (the coverage exists piecemeal across `test/*.test.ts` from earlier
   steps, but no single document says so).
-- Tagging and pushing `step-17-done`.
