@@ -47,3 +47,11 @@ CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE=replace-with-the-connec
 # branch, different database name) - lets `wrangler dev` and `npm test`
 # exercise the HYPERDRIVE_ENTERPRISE binding locally too.
 CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_ENTERPRISE=replace-with-the-connector-roles-connection-string-for-enterprise_acme
+
+# For `npm run evals` only (db/run-evals.ts) - a real Anthropic API key
+# (never commit a real one) and your real deployed server's base URL
+# (not localhost: the Messages API's MCP connector needs a public
+# https:// URL). See evals/README.md for the one-time D1 setup this
+# also needs.
+ANTHROPIC_API_KEY=replace-with-a-real-anthropic-api-key
+MCP_BASE_URL=https://learn-mcp-step-17.replace-with-your-subdomain.workers.dev

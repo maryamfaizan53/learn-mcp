@@ -12,7 +12,8 @@
     "query": "tsx db/query.ts",
     "seed": "tsx db/seed-my-company.ts",
     "embed": "tsx db/embed.ts",
-    "eval:retrieval": "tsx db/eval-retrieval.ts"
+    "eval:retrieval": "tsx db/eval-retrieval.ts",
+    "evals": "tsx db/run-evals.ts"
   },
   "dependencies": {
     "@better-auth/cimd": "1.7.28",
