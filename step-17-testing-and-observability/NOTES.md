@@ -81,15 +81,43 @@ tab to close this gap.
 - `tenancy.test.ts` and `skills.test.ts` were not re-run in this session beyond what step 16
   already documented (both time out against this sandbox even in isolation).
 
+## Eval set: built, deployed against, blocked on a real API key
+
+`evals/prompts.json` (33 realistic prompts, covering all 28 tools plus two off-topic distractors
+expecting no tool call) and `db/run-evals.ts` (sends each one through the real Claude API's MCP
+connector against a deployed server) were built — see the "What this step actually built" section
+above. Since then, for real:
+
+- **Deployed** to `https://learn-mcp-step-17.maryamfaizan-mcp.workers.dev`, with real Hyperdrive
+  (`325eac575faf4bacbcbe7e02b5cf33c5`/`744fc9404c2c46f08f8b40dff69d7974`, freed by deleting
+  step-11/step-12's configs — both already pointed at Neon branches deleted in the earlier
+  incident, same as step-10 before them) and KV (`bce9523a493f4910ba6631ad25bfbfb2`) ids, and both
+  secrets set.
+- **The one-time D1 setup** (`evals/README.md`) was run for real against the deployed database,
+  and it surfaced two real bugs in what this session had written, both fixed:
+  1. The original `oauthClientResource` insert selected `oauthResource.id`, but the column is a
+     foreign key to `oauthResource.identifier` (the URL string) — it failed with
+     `SQLITE_CONSTRAINT_FOREIGNKEY` until fixed to insert the identifier directly.
+  2. PowerShell doubles embedded quotes (`""openid""`) where bash backslash-escapes them
+     (`\"openid\"`) — the original doc's bash-style escaping made Wrangler's CLI parser choke on
+     the student's real Windows terminal. Fixed and documented.
+- **Running `npm run evals` for real** against the deployed server surfaced a third real bug:
+  `eval-auth.ts`'s sign-up call had no `Origin` header, and Better Auth's CSRF protection refused
+  it outright (`403 MISSING_OR_NULL_ORIGIN`) — never hit inside `test/auth.test.ts`'s Workers test
+  runtime, which calls `worker.fetch()` directly with no real HTTP layer to add one. Fixed by
+  sending `Origin: baseURL` on both the sign-up and token-exchange calls.
+- **The actual live run was not completed**: the student has no funded Anthropic API key to spend
+  on it. The fix above was not re-verified end-to-end against the real Claude API as a result — it
+  compiles, and the reasoning for it is sound (confirmed against Better Auth's own documented CSRF
+  behavior), but "the eval script runs clean against a real deployed server" is not something this
+  session actually saw happen. If a key becomes available later, run `npm run evals` once and
+  check it gets past the sign-up step before trusting the rest of the table it produces.
+
 ## Still pending for this step
 
-- **Eval set** (`evals/` with 30 realistic prompts, an automated run through the Claude API's MCP
-  connector, and a manual pass in Claude and ChatGPT): not yet built. This needs a real Anthropic
-  API key (costs a little per run) and a staging deployment to attach the MCP connector to — ask
-  before spending real money on this.
-- **Real Hyperdrive/KV provisioning for step 17** (placeholders currently in `wrangler.jsonc`),
-  the deploy dance, and a live connector test.
-- **CI secrets**, as above.
+- **The live eval run** itself, and the manual pass in Claude and ChatGPT the step's checklist
+  also asks for — both blocked on an Anthropic API key, per above.
+- **CI secrets**, as above — not added to the fork's GitHub settings in this session.
 - **Integration/isolation test additions** beyond what step 7-16 already built: the step's own
   plan (prompt 2/3) asks for a fresh pass listing exactly what's tested vs. not across every tool,
   resource, widget, Durable Object, queue consumer, workflow, task and event — not yet written up
