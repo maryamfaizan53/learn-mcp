@@ -101,3 +101,7 @@ free.
   draft over several messages, submitting it, and triggering the rate
   limit by calling a write tool more than 20 times in a minute) -
   skipped for now under time pressure. To be recorded here once run.
+
+## ChatGPT testing
+
+Not tested against ChatGPT (developer mode) - only Claude/claude.ai, per the time available this session. This step has not been verified there; add a ChatGPT connector pointed at this step's deployed `/mcp` URL and confirm before treating this step as fully submission-ready.

@@ -114,3 +114,7 @@ reports progress, including which rows failed and why.
   logic itself is still covered by step 11's own tests and NOTES.md.
 - **Not yet done**: looking at the queue/DLQ in the Cloudflare
   dashboard. To be recorded here once checked.
+
+## ChatGPT testing
+
+Not tested against ChatGPT (developer mode) - only Claude/claude.ai, per the time available this session. This step has not been verified there; add a ChatGPT connector pointed at this step's deployed `/mcp` URL and confirm before treating this step as fully submission-ready.

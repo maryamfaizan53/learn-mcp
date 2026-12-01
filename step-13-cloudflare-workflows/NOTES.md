@@ -127,3 +127,7 @@ approval event the paused run is waiting for.
 - **Not yet done**: watching a retried step in the Cloudflare
   dashboard, and testing the `step.waitForEvent` timeout path (no
   approval within 1 day). To be recorded here once checked.
+
+## ChatGPT testing
+
+Not tested against ChatGPT (developer mode) - only Claude/claude.ai, per the time available this session. This step has not been verified there; add a ChatGPT connector pointed at this step's deployed `/mcp` URL and confirm before treating this step as fully submission-ready.

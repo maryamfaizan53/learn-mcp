@@ -184,3 +184,7 @@ unsupported shape or silently skipping the step.
   real needs either a client with native Tasks support exercising them
   itself, or a manual JSON-RPC call with a real bearer token (neither
   was available in this session). To be recorded here once checked.
+
+## ChatGPT testing
+
+Not tested against ChatGPT (developer mode) - only Claude/claude.ai, per the time available this session. This step has not been verified there; add a ChatGPT connector pointed at this step's deployed `/mcp` URL and confirm before treating this step as fully submission-ready.

@@ -77,3 +77,7 @@ Deployed URL for clients: `https://learn-mcp-step-02.<your-subdomain>.workers.de
    `destructiveHint` may ask you to confirm first.
 5. "Get the note with id `not-a-real-id`."  → should call `get_note` and come back with the clear
    "no note with id ... exists" message, not a crash.
+
+## ChatGPT testing
+
+Not tested against ChatGPT (developer mode) - only Claude/claude.ai, per the time available this session. This step has not been verified there; add a ChatGPT connector pointed at this step's deployed `/mcp` URL and confirm before treating this step as fully submission-ready.

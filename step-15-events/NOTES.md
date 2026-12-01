@@ -177,3 +177,7 @@ not a guess at an undocumented API.
   altering the company's real settings during this test). The
   underlying `claimThresholdMonth` idempotency logic is covered by the
   cross-tenant test above.
+
+## ChatGPT testing
+
+Not tested against ChatGPT (developer mode) - only Claude/claude.ai, per the time available this session. This step has not been verified there; add a ChatGPT connector pointed at this step's deployed `/mcp` URL and confirm before treating this step as fully submission-ready.
