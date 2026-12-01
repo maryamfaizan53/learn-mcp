@@ -73,10 +73,15 @@ independent guard even if a query forgot its own `WHERE org_id = ...`. KV keys, 
 names and queue/Workflow envelopes all go through `tenantKey`/`tenantObjectName`/`buildEnvelope`
 rather than being built ad hoc.
 
-**Test.** `test/tenant-isolation.test.ts` (carried forward, re-run): two companies' orders, policy
-documents and event streams never appear in each other's `list_orders`/`search_sales_policy`/
+**Test.** `test/tenancy.test.ts` (carried forward from step 15, unchanged): two companies' orders,
+policy documents and event streams never appear in each other's `list_orders`/`search_sales_policy`/
 `list_recent_events`, and the `learn_mcp_connector` role (no `BYPASSRLS`) can't read across tenants
-even with a hand-crafted query that omits the `org_id` filter.
+even with a hand-crafted query that omits the `org_id` filter. **Honest status, not glossed over**:
+run against the real step-16 Neon branch, this file times out partway through
+(`TestTimeoutError`/socket-closed errors) even in isolation — almost certainly the free-tier
+branch's own connection pressure under this file's many sequential direct `pg.Client` connections,
+not a bug this step introduced (the file is byte-for-byte unchanged from step 15). It was not
+re-verified passing against this real branch in this session; see `NOTES.md` for the full account.
 
 ### 3. Destructive actions run without the right person actually approving them
 

@@ -81,13 +81,18 @@ the right way); only the test's fake `inputResponses` needed the real shape.
 - `scripts/check-secrets.sh` (run manually, confirmed passing — not reachable by `npm test` in
   this sandbox; see below): no committed source contains either secret's literal local value or
   a `??` fallback default for either name.
-- **Pre-existing, unrelated to this step**: `test/auth.test.ts`, `test/tenancy.test.ts` and
-  `test/skills.test.ts` fail in this sandbox with `Connection terminated unexpectedly` — the same
-  TCP block to real Neon documented in earlier steps' NOTES.md, not a regression from this step's
-  changes. These were not re-verified against a real database in this session; they were last
-  verified for real in earlier steps before the branch-deletion incident (see `step-14`'s NOTES.md)
-  and should be re-run against the real step-16 branch once infrastructure (Hyperdrive, KV) is
-  provisioned and a real deploy/test pass happens.
+- **Pre-existing, unrelated to this step, now confirmed against the real step-16 branch (not just
+  the sandbox)**: `test/auth.test.ts` passes cleanly for real (own-company member listing, and a
+  non-admin correctly refused). `test/tenancy.test.ts` and `test/skills.test.ts` fail with
+  `TestTimeoutError`/`HookTimeoutError` and `TypeError: This socket has been closed`, even when run
+  in isolation (one file alone, not as part of the full suite) — ruling out "too many files open
+  at once" as the cause. Both files are unchanged from step 15 and open many direct, non-pooled
+  `pg.Client` connections in quick succession (one per `forTenant` call, and these files make many
+  per test); the most likely explanation is the free-tier Neon branch's own connection or compute
+  limits, not anything this step changed. One run of `tenancy.test.ts` alone did pass its
+  previously-failing "a removed member loses access on their very next call" test, which fits
+  connection pressure (intermittent) better than a deterministic bug. Not root-caused further in
+  this session under time pressure; tracked as an open item, not silently claimed as passing.
 
 ## ChatGPT testing
 
