@@ -43,7 +43,13 @@ export async function getEvalAccessToken(baseURL: string): Promise<string> {
   const email = `eval-${crypto.randomUUID()}@example.com`;
   const signUpResponse = await fetch(`${baseURL}/api/auth/sign-up/email`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    // Better Auth's CSRF protection rejects a state-changing request
+    // with no Origin header (or one outside its trustedOrigins, which
+    // includes its own baseURL) with 403 MISSING_OR_NULL_ORIGIN -
+    // never hit inside test/auth.test.ts's Workers test runtime
+    // (worker.fetch() is called directly, with no HTTP layer to add
+    // one), but required for a real HTTPS client like this script.
+    headers: { "Content-Type": "application/json", Origin: baseURL },
     body: JSON.stringify({ email, password: "eval-password-123", name: "Eval Runner" }),
   });
   if (!signUpResponse.ok) {
@@ -77,7 +83,7 @@ export async function getEvalAccessToken(baseURL: string): Promise<string> {
 
   const tokenResponse = await fetch(`${baseURL}/api/auth/oauth2/token`, {
     method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    headers: { "Content-Type": "application/x-www-form-urlencoded", Origin: baseURL },
     body: new URLSearchParams({
       grant_type: "authorization_code",
       code,
