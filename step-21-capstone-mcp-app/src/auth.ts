@@ -4,7 +4,8 @@ import { D1Dialect } from "kysely-d1";
 import { jwt, organization } from "better-auth/plugins";
 import { mcp } from "@better-auth/mcp";
 import { cimd } from "@better-auth/cimd";
-import { sso } from "@better-auth/sso";
+// Imported dynamically inside buildAuth(), not statically here - see the
+// comment above getAuth() for why.
 
 // Matches wrangler.jsonc's d1_databases binding and the MCP_BASE_URL var set
 // there (or overridden with `wrangler secret put` style vars per environment).
@@ -64,9 +65,20 @@ export function getMcpResource(): string {
   return `${getMcpBaseUrl()}/mcp`;
 }
 
-function buildAuth() {
+async function buildAuth() {
   const MCP_BASE_URL = getMcpBaseUrl();
   const MCP_RESOURCE = getMcpResource();
+
+  // @better-auth/sso pulls in samlify, tldts and @xmldom/xmldom, which do
+  // real synchronous work (large embedded datasets, XML/crypto library
+  // init) when their module graph first evaluates. A static top-level
+  // import pays that cost during the Worker's own module-evaluation phase
+  // - counted toward Cloudflare's startup CPU-time limit - even though
+  // sso() itself is never called until a request actually builds this
+  // auth instance. A dynamic import here defers that cost to first use,
+  // inside a request's execution context, same reasoning as this
+  // function's own lazy construction below.
+  const { sso } = await import("@better-auth/sso");
 
   // A Client ID Metadata Document is just the client's own metadata, served
   // by the client itself at an HTTPS URL that doubles as its client_id. cimd()
@@ -179,6 +191,11 @@ let cachedAuth: ReturnType<typeof buildAuth> | undefined;
 // and cached per isolate (not per request - nothing here holds
 // request-specific state, same as the McpServer factory in index.ts holds
 // no module-scope request state despite being built once at import time).
+// Returns a Promise (not the auth instance directly) because buildAuth()
+// itself is now async - see its own comment on the dynamic sso() import.
+// The promise itself is cached, not just its resolved value, so concurrent
+// first-requests await the same in-flight build instead of racing to build
+// two auth instances.
 export function getAuth() {
   if (!cachedAuth) cachedAuth = buildAuth();
   return cachedAuth;

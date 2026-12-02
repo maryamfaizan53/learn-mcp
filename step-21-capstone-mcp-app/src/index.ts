@@ -235,7 +235,7 @@ function createServer(): McpServer {
         // addMember is the one organization-plugin endpoint that doesn't
         // require a Better Auth session - this server authenticates MCP
         // requests with an OAuth bearer token, never a session cookie.
-        await getAuth().api.addMember({ body: { userId: user.id, role, organizationId: ctx.orgId } });
+        await (await getAuth()).api.addMember({ body: { userId: user.id, role, organizationId: ctx.orgId } });
       } catch (error) {
         return { content: [{ type: "text", text: error instanceof Error ? error.message : "Could not add that member." }], isError: true };
       }
@@ -972,7 +972,7 @@ export default {
 
     if (url.pathname === "/mcp") {
       const protectedMcp = requireMcpAuth(
-        getAuth(),
+        await getAuth(),
         async (req, claims) => {
           const userId = typeof claims.sub === "string" ? claims.sub : undefined;
           if (!userId) {
@@ -1036,7 +1036,7 @@ export default {
       return protectedMcp(request);
     }
 
-    return getAuth().handler(request);
+    return (await getAuth()).handler(request);
   },
 
   // The consumer side of bulk_import_stock_count's producer. Each
