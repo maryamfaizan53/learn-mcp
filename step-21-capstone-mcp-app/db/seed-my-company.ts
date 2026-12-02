@@ -35,6 +35,18 @@ async function main() {
   const client = new Client({ connectionString: databaseUrl });
   await client.connect();
   try {
+    // Row-level security (src/db.ts's forTenant) requires app.tenant_id to
+    // be set before every read and write, including the "already seeded"
+    // check below - without it, RLS's USING clause hides every row (the
+    // check always reads back empty, defeating the "safe to re-run" claim)
+    // and every WITH CHECK clause rejects an insert ("new row violates
+    // row-level security policy"). This script holds one connection for
+    // its whole run, so setting it once at the session level (is_local:
+    // false) is enough - unlike the server's pooled connections, where
+    // forTenant scopes it per transaction to avoid leaking context across
+    // a pooled connection reused by another tenant's request.
+    await client.query("select set_config('app.tenant_id', $1, false)", [targetOrgId]);
+
     const existing = await client.query("select 1 from suppliers where org_id = $1 limit 1", [targetOrgId]);
     if (existing.rows.length > 0) {
       console.log(`Company ${targetOrgId} already has data. Nothing to do.`);
