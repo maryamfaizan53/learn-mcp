@@ -1,5 +1,8 @@
 # Step 9 notes — generative UI with MCP Apps
 
+**Live MCP server:** https://learn-mcp-step-09.maryamfaizan-mcp.workers.dev/mcp
+
+
 ## What this step does
 
 Step 8's server, now with a face: `list_orders` and `get_sales_summary`
