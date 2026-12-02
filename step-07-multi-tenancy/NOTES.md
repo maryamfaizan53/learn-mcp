@@ -118,3 +118,9 @@ this step's code. Run for real once deployed.
   attempted, given this step's deadline.
 - Deployment and cross-client testing (Claude and ChatGPT, two companies)
   - pending the real Hyperdrive/KV ids above.
+
+## Reflection (write in your own words)
+
+- What I learned in this step:
+- What was hard, and how I got past it:
+- What I will learn next, on my own:

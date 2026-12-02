@@ -132,3 +132,9 @@ above. Since then, for real:
   resource, widget, Durable Object, queue consumer, workflow, task and event — not yet written up
   as its own deliverable (the coverage exists piecemeal across `test/*.test.ts` from earlier
   steps, but no single document says so).
+
+## Reflection (write in your own words)
+
+- What I learned in this step:
+- What was hard, and how I got past it:
+- What I will learn next, on my own:

@@ -188,3 +188,9 @@ name with instructions to generate one via `openssl rand -base64 32`.
   script or URL — no reflected-XSS path found. The one D1 query keyed by
   caller input (`list_company_members`) uses a parameterized `.bind()` call,
   not string interpolation.
+
+## Reflection (write in your own words)
+
+- What I learned in this step:
+- What was hard, and how I got past it:
+- What I will learn next, on my own:

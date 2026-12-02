@@ -77,3 +77,9 @@ Tested for real against the deployed `learn-mcp-step-01` Worker, in both clients
 
 Screenshots of both runs are saved in `screenshots/` in this folder
 (`chatgpt-greet.png`, `claude-greet.png`) for the submission form.
+
+## Reflection (write in your own words)
+
+- What I learned in this step:
+- What was hard, and how I got past it:
+- What I will learn next, on my own:

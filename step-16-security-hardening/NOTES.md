@@ -132,3 +132,9 @@ this session. If you want to close that gap, invite a second account you control
 ## Tagging
 
 Not yet tagged `step-16-done` as of this note — tag and push once you're satisfied with the above.
+
+## Reflection (write in your own words)
+
+- What I learned in this step:
+- What was hard, and how I got past it:
+- What I will learn next, on my own:

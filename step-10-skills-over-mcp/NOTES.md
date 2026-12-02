@@ -142,3 +142,9 @@ widget from steps 1-9) worked regardless.
   client support firms up (per https://modelcontextprotocol.io/extensions/client-matrix),
   and record what was actually seen (an approval prompt, a skill being
   used, or the extension simply not showing up yet) here once done.
+
+## Reflection (write in your own words)
+
+- What I learned in this step:
+- What was hard, and how I got past it:
+- What I will learn next, on my own:

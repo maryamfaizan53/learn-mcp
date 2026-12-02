@@ -1,5 +1,7 @@
 # Step 6 notes — Hyperdrive, writes and row-level security
 
+Live MCP server URL: https://learn-mcp-step-06.maryamfaizan-mcp.workers.dev/mcp
+
 ## What this step does
 
 Step 5's sales server, made production-ready: connections through
@@ -241,3 +243,9 @@ new step-06 Neon branch) on 2026-12-02, with the same two prompts in both client
   monthly revenue total.
 
 Screenshots: `screenshots/claude-schema-and-revenue.png` and `screenshots/chatgpt-schema-and-revenue.png`.
+
+## Reflection (write in your own words)
+
+- What I learned in this step:
+- What was hard, and how I got past it:
+- What I will learn next, on my own:

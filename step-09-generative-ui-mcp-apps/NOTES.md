@@ -142,3 +142,9 @@ those were actually correct the whole time here.
   rendering haven't been checked yet, and per the client support
   matrix linked in this step's README, this is the step where the two
   hosts are most likely to actually differ.
+
+## Reflection (write in your own words)
+
+- What I learned in this step:
+- What was hard, and how I got past it:
+- What I will learn next, on my own:

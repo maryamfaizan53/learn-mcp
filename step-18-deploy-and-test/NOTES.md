@@ -108,3 +108,9 @@ at the end) — step 18 is the natural point that pass is due, but it has not ha
 - GitHub repo settings: the `production` environment's required reviewers, and every secret
   `step-18-deploy.yml` reads.
 - Tagging and pushing `step-18-done`.
+
+## Reflection (write in your own words)
+
+- What I learned in this step:
+- What was hard, and how I got past it:
+- What I will learn next, on my own:

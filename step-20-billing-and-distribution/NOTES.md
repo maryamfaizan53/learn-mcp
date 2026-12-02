@@ -115,3 +115,9 @@ needed to try again, which is the correct, expected behavior for a declined elic
 - `DISTRIBUTION.md`'s Claude/ChatGPT directory submission checklist (screenshots, a real support
   contact, publicly hosted policy pages) is still unfinished - this step's own MCP server behavior
   is what's verified here, not an actual directory listing submission.
+
+## Reflection (write in your own words)
+
+- What I learned in this step:
+- What was hard, and how I got past it:
+- What I will learn next, on my own:

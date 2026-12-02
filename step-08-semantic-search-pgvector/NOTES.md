@@ -157,3 +157,9 @@ the numbers and the threshold tuning that followed).
 - Cross-client testing (Claude and ChatGPT) with the real deployed
   server - same two users, two companies, cited answer and abstention
   pattern as every step since 7, not yet walked through interactively.
+
+## Reflection (write in your own words)
+
+- What I learned in this step:
+- What was hard, and how I got past it:
+- What I will learn next, on my own:

@@ -118,3 +118,9 @@ npx wrangler kv namespace create NOTES
 
 Put the printed id in `wrangler.jsonc`'s `kv_namespaces` entry before deploying. Deployed URL for
 clients: `https://learn-mcp-step-03.<your-subdomain>.workers.dev/mcp`.
+
+## Reflection (write in your own words)
+
+- What I learned in this step:
+- What was hard, and how I got past it:
+- What I will learn next, on my own:

@@ -287,3 +287,9 @@ instead of trying to open it interactively. Verified with `npx tsc --noEmit` and
   products and a stock movement directly; `embed.ts`/`eval-retrieval.ts` had their table names
   (`policy_documents`/`policy_passages` -> `supplier_term_documents`/`supplier_term_passages`)
   and demo product descriptions updated to match.
+
+## Reflection (write in your own words)
+
+- What I learned in this step:
+- What was hard, and how I got past it:
+- What I will learn next, on my own:

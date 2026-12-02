@@ -165,3 +165,9 @@ before, regardless of how much of the code below is finished and verified locall
   part of the pending manual pass too.
 - The same 9-test local-socket flakiness documented in every change above has never been chased
   to a root cause; it's been proven to predate this step, not fixed.
+
+## Reflection (write in your own words)
+
+- What I learned in this step:
+- What was hard, and how I got past it:
+- What I will learn next, on my own:
