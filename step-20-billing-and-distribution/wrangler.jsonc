@@ -71,7 +71,7 @@
   // STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET ARE secrets - see the
   // comment near REQUEST_STATE_HMAC_KEY below for where those go.
   "vars": {
-    "MCP_BASE_URL": "http://localhost:8787",
+    "MCP_BASE_URL": "https://learn-mcp-step-20.maryamfaizan-mcp.workers.dev",
     "STRIPE_PRICE_PRO": "REPLACE_WITH_YOUR_STRIPE_TEST_MODE_PRO_PRICE_ID",
     "STRIPE_PRICE_TEAM": "REPLACE_WITH_YOUR_STRIPE_TEST_MODE_TEAM_PRICE_ID"
   },
@@ -95,15 +95,15 @@
   // non-pooled connection string for learn_mcp_connector against
   // enterprise_acme>" --caching-disabled`.
   "hyperdrive": [
-    { "binding": "HYPERDRIVE", "id": "REPLACE_WITH_STEP20_SHARED_HYPERDRIVE_ID" },
-    { "binding": "HYPERDRIVE_ENTERPRISE", "id": "REPLACE_WITH_STEP20_ENTERPRISE_HYPERDRIVE_ID" }
+    { "binding": "HYPERDRIVE", "id": "ca35fb04d12841e6918e42befca263d3" },
+    { "binding": "HYPERDRIVE_ENTERPRISE", "id": "0fa16c72920646a7b76dcbb8b3e13ca9" }
   ],
   // Caches get_company_settings reads per company (tenantKey(ctx, "settings")),
   // cleared on every update_company_settings write - never the other way
   // round, so a stale read is at worst a few minutes old, never wrong after
   // a write. Created with `wrangler kv namespace create
   // learn-mcp-step-20-settings`. Not a secret.
-  "kv_namespaces": [{ "binding": "SETTINGS_CACHE", "id": "REPLACE_WITH_STEP20_SETTINGS_KV_ID" }],
+  "kv_namespaces": [{ "binding": "SETTINGS_CACHE", "id": "7f4c690b563f4ab7b8b03a32bab0d009" }],
   // Bulk order imports (src/imports.ts, bulk_import_orders/queue()):
   // the tool is the producer, this same Worker's queue() handler is
   // the consumer. Queue names are account-wide, so they're prefixed
