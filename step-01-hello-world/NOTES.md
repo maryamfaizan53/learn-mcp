@@ -64,6 +64,16 @@ per-request envelope. Testing this by hand with raw `curl` needs headers and bod
 automatically — it only bites you writing raw requests yourself (see the test file for a worked
 example).
 
-## ChatGPT testing
+## Cross-client testing: confirmed
 
-Not tested against ChatGPT (developer mode) - only Claude/claude.ai, per the time available this session. This step has not been verified there; add a ChatGPT connector pointed at this step's deployed `/mcp` URL and confirm before treating this step as fully submission-ready.
+Tested for real against the deployed `learn-mcp-step-01` Worker, in both clients, on 2026-12-02:
+
+- **ChatGPT** (custom connector, developer mode): asked it to greet the user and check the
+  current date/time. Both tools ran successfully - `greet` returned "Hello, Maryam Faizan!" and
+  `get_time` returned the live date/time for `Asia/Karachi` (confirms the optional `timezone`
+  argument works, not just the no-argument default).
+- **Claude** (custom connector): the same two tools, same result - "Hello, Maryam Faizan! Welcome
+  to learn-mcp-step-01." and the current Pakistan time.
+
+Screenshots of both runs are saved in `screenshots/` in this folder
+(`chatgpt-greet.png`, `claude-greet.png`) for the submission form.
