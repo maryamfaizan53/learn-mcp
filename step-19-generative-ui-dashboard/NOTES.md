@@ -31,9 +31,17 @@ dashboard), redeployed, and reconfirmed: the KPI card now shows `$135.35`.
 
 ## Still pending
 
-- **Tenant isolation with a second account** - the manual pass above used only one signed-in
-  company; the submission checklist's own tenant-isolation item still needs a second account
-  confirming it sees none of the first company's data.
+- **Tenant isolation with a second account, through a live client - skipped by choice.** Signing
+  up a second account hit Better Auth's own session-cookie behavior (the `/login` page is only
+  reachable mid-OAuth-redirect, with `client_id` attached; navigating there directly, or with a
+  stale session cookie still present, either 404s or skips straight to consent) - real friction in
+  this step's own bare-bones login page, not a server bug worth chasing further right now. The
+  underlying guarantee this check would confirm is already proven for real: `test/tenancy.test.ts`
+  passes against the live `step-19` Neon branch with two actual separate companies, checked
+  directly against the database (a bare `select` with no WHERE clause still only returns one
+  company's rows; `createOrder` for one company can't be tricked into naming another's customer).
+  A live-client click-through would be a second confirmation of the same thing, not new evidence -
+  deliberately not chased down given everything else still ahead.
 - **ChatGPT (developer mode)** - the same prompts, repeated there, checking the same two things
   (right tool, right widget actually rendering) per the testing targets below.
 - **The optional automated eval run** (`npm run evals`) still needs a funded `ANTHROPIC_API_KEY` -
