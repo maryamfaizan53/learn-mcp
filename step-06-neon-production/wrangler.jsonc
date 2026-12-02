@@ -43,7 +43,7 @@
   // cached rows (book lesson 19.9). The id below is public (it's not a
   // secret - the actual Neon credentials live only on Cloudflare's side,
   // configured once via the command above).
-  "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "4152fd23ee234f44848fb7bb9b7506a0" }],
+  "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "625887d605e34c869956f3b922328135" }],
   // BETTER_AUTH_SECRET is NOT listed here - "vars" is committed to git.
   // It's a secret: set it locally in .dev.vars and in production with
   // `wrangler secret put BETTER_AUTH_SECRET` (see src/auth.ts). For
