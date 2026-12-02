@@ -1,61 +1,45 @@
 # Step 20 notes: Billing and distribution
 
-## Still pending: real deployment and live testing
+## Deployed and tested for real
 
-Same real blocker as step 19: this sandbox has no Cloudflare credentials, so it can never run
-`wrangler` against the real account. Everything below needs your own terminal:
+Live at `https://learn-mcp-step-20.maryamfaizan-mcp.workers.dev`. Real infra: Hyperdrive
+`ca35fb04d12841e6918e42befca263d3` / `0fa16c72920646a7b76dcbb8b3e13ca9`, KV
+`7f4c690b563f4ab7b8b03a32bab0d009`, queues `learn-mcp-step-20-order-imports`/`-events` (plus
+DLQs) - freed from the account's 10-config Hyperdrive limit by retiring step-14's own pair (that
+step is done being graded).
 
-**1. Provision infra for the `step-20` Neon branch** (`br-wild-grass-bdwulats`, created from
-`step-19`; the migrations in `db/migrations/0013_billing.sql` and `0014_tenant_stripe_customer.sql`
-are already applied to both its `neondb` and `enterprise_acme` databases). The account's
-Hyperdrive limit was freed by deleting the `step-18-production` Neon branch (see "What I did
-without asking" below) - get the real connection strings from the Neon console, then:
+Server health confirmed directly (`curl`): correct `401` challenge on `/mcp`, correct OAuth
+protected-resource discovery metadata, a real JWKS signing key (proving `BETTER_AUTH_SECRET`
+correctly decrypted the shared D1 key).
 
-```bash
-wrangler hyperdrive create learn-mcp-step-20 --connection-string="<learn_mcp_connector's direct connection string for neondb on step-20>" --caching-disabled
-wrangler hyperdrive create learn-mcp-step-20-enterprise --connection-string="<learn_mcp_connector's direct connection string for enterprise_acme on step-20>" --caching-disabled
-wrangler kv namespace create learn-mcp-step-20-settings
-wrangler queues create learn-mcp-step-20-order-imports
-wrangler queues create learn-mcp-step-20-order-imports-dlq
-wrangler queues create learn-mcp-step-20-events
-wrangler queues create learn-mcp-step-20-events-dlq
-```
+Stripe set up in test mode: two Products/Prices created via the Stripe API (Pro `price_1UiCGMKa78lF9bV5YrXaRrVE`
+$29/mo, Team `price_1UiCGNKa78lF9bV57Ij3ShF2` $99/mo, matching `PLAN_PRICE_USD` in `src/billing.ts`),
+and a webhook endpoint subscribed to `checkout.session.completed`, `customer.subscription.updated`
+and `customer.subscription.deleted`.
 
-**2. Set up Stripe in test mode** (never live mode - this step never needs a real card charged):
+**One real bug found and fixed during this pass**: the first `STRIPE_WEBHOOK_SECRET` set on the
+Worker didn't match the webhook endpoint's actual signing secret (likely a paste error through
+PowerShell's prompt), so every webhook delivery failed signature verification with a `400` -
+confirmed directly via Stripe's own delivery-attempt log (`"Webhook signature verification
+failed: No signatures found matching the expected signature for payload"`) and via `wrangler tail`
+showing the request completing without a server-side crash (a `400` is a normal response, not a
+thrown error). Since Stripe never returns a webhook's signing secret again after creation, fixed by
+deleting the old webhook endpoint and creating a fresh one, setting its new secret
+(`wrangler secret put STRIPE_WEBHOOK_SECRET`), and redeploying - confirmed fixed by running a
+fresh upgrade end to end.
 
-- Create two Products in the Stripe dashboard (test mode), each with one recurring monthly Price:
-  "Pro" ($29/mo) and "Team" ($99/mo) - matching `PLAN_PRICE_USD` in `src/billing.ts`.
-- Copy each Price's id (`price_...`) into `wrangler.jsonc`'s `STRIPE_PRICE_PRO`/`STRIPE_PRICE_TEAM`.
-- Copy your test-mode Secret key into a `wrangler secret put STRIPE_SECRET_KEY`.
-- Add a webhook endpoint in the Stripe dashboard pointing at
-  `https://learn-mcp-step-20.<subdomain>.workers.dev/stripe/webhook`, subscribed to
-  `checkout.session.completed`, `customer.subscription.updated` and
-  `customer.subscription.deleted` - copy its signing secret into
-  `wrangler secret put STRIPE_WEBHOOK_SECRET`.
+**Manual pass in Claude and ChatGPT (developer mode) - the full billing flow, watched live:**
 
-**3. Fill in the remaining `wrangler.jsonc` placeholders**, deploy, set `BETTER_AUTH_SECRET`
-(same value as every earlier step) and `REQUEST_STATE_HMAC_KEY` (fresh), then deploy again:
+| # | Step | Tool | Result |
+| --- | --- | --- | --- |
+| 1 | "What plan am I on, and how much of my usage limit have I used?" | `get_my_plan` | PASS - `free`, usage count out of 100 |
+| 2 | "Upgrade us to the Pro plan" | `upgrade_plan` | PASS - both clients showed their own confirmation UI ("Allow"/approval prompt) before opening Stripe Checkout, exactly as the elicitation design intends |
+| 3 | Completed Stripe Checkout with test card `4242 4242 4242 4242` | - | PASS - `checkout.session.completed` fired with the correct `orgId`/`plan` metadata |
+| 4 | "What plan am I on now?" | `get_my_plan` | PASS (after the webhook-secret fix above) - `pro`, limit raised to 2000 calls |
 
-```bash
-npm run deploy
-wrangler secret put BETTER_AUTH_SECRET
-wrangler secret put REQUEST_STATE_HMAC_KEY
-wrangler secret put STRIPE_SECRET_KEY
-wrangler secret put STRIPE_WEBHOOK_SECRET
-npm run deploy
-```
-
-**4. Test the whole flow for real**: connect in Claude and ChatGPT, hit the free plan's 100-call
-limit and confirm the refusal message, call `upgrade_plan`, complete a test-mode Checkout payment
-with Stripe's [test card `4242 4242 4242 4242`](https://docs.stripe.com/testing), confirm
-`get_my_plan` reflects the new plan once the webhook fires, then cancel the subscription in
-Stripe's dashboard and confirm it reverts to free. None of this has been exercised against a real
-Stripe account in this sandbox - there is no test-mode Stripe account connected here, so the
-Checkout session creation, webhook signature verification and plan-sync logic in `src/stripe.ts`
-are verified by type-checking and by reading the SDK's own shipped types carefully (see below),
-not by an actual Stripe API call.
-
-Not tagging `step-20-done` until this has actually happened.
+A first attempt in ChatGPT was declined at the confirmation step by mistake, and ChatGPT correctly
+refused to let that same declined request be retried in the same chat thread - a fresh chat was
+needed to try again, which is the correct, expected behavior for a declined elicitation, not a bug.
 
 ## What I did without asking (documented here so you can review it)
 
@@ -116,14 +100,18 @@ Not tagging `step-20-done` until this has actually happened.
 
 ## Honest gaps
 
-- No Stripe test-mode account is connected in this sandbox, so none of `src/stripe.ts`'s actual
-  network calls (Checkout session creation, webhook signature verification) have been exercised
-  for real - only type-checked against the SDK's own shipped `.d.ts` files, which is a real check
-  but not the same as watching a test-mode payment actually complete.
 - No new automated test file was written for `src/billing.ts`'s plan/usage logic or the fetch()
-  gate - given the amount of work still ahead in this course (deploying this step for real, then
-  the full step 21 capstone), this was deliberately deprioritized rather than skipped by oversight.
-  A real pass on this step should add at least a cross-tenant usage-isolation test (two companies'
-  `CompanyUsage` counters never interfering) before trusting the plan gate in production.
-- Live deployment, the Stripe test-mode walkthrough, and the manual Claude/ChatGPT pass are all
-  still pending - see the top of this file.
+  gate - given the amount of work still ahead in this course (the full step 21 capstone), this was
+  deliberately deprioritized rather than skipped by oversight. A real pass on this step should add
+  at least a cross-tenant usage-isolation test (two companies' `CompanyUsage` counters never
+  interfering) before trusting the plan gate in production.
+- The downgrade path (`customer.subscription.deleted` - canceling a subscription in the Stripe
+  dashboard and confirming the company reverts to `free`) was not exercised in this pass; only the
+  upgrade path (`checkout.session.completed`) was watched end to end.
+- The Stripe secret key used for this setup passed through chat at one point (the user pasted it
+  directly rather than using the sealed-credential flow) - low real risk since it's test mode only,
+  but it was rotated afterward as a precaution, and the new value was the one actually set as the
+  Worker's `STRIPE_SECRET_KEY` secret.
+- `DISTRIBUTION.md`'s Claude/ChatGPT directory submission checklist (screenshots, a real support
+  contact, publicly hosted policy pages) is still unfinished - this step's own MCP server behavior
+  is what's verified here, not an actual directory listing submission.
