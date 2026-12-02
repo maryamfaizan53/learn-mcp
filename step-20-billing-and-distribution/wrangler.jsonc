@@ -72,8 +72,8 @@
   // comment near REQUEST_STATE_HMAC_KEY below for where those go.
   "vars": {
     "MCP_BASE_URL": "https://learn-mcp-step-20.maryamfaizan-mcp.workers.dev",
-    "STRIPE_PRICE_PRO": "REPLACE_WITH_YOUR_STRIPE_TEST_MODE_PRO_PRICE_ID",
-    "STRIPE_PRICE_TEAM": "REPLACE_WITH_YOUR_STRIPE_TEST_MODE_TEAM_PRICE_ID"
+    "STRIPE_PRICE_PRO": "price_1UiCGMKa78lF9bV5YrXaRrVE",
+    "STRIPE_PRICE_TEAM": "price_1UiCGNKa78lF9bV57Ij3ShF2"
   },
   // Hyperdrive pools and speeds up the connection to Neon from Workers.
   // HYPERDRIVE is the SHARED-tier binding: every company on the shared
