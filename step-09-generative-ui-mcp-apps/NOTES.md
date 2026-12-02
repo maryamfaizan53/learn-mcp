@@ -175,7 +175,7 @@ Redeployed against the rebuilt `step-09` branch with new Hyperdrive configs
   `sales-chart` widget rendered in the chat ("Opened app"). Total $4,983.83, best month May ($995.98).
   Screenshot: `chatgpt.png`.
 - **Sample data for a new company.** One test connection signed up fresh and landed in an empty company
-  (`gVqxVsqx…`), so its chart had nothing to draw. I loaded the same 36 sample orders into that company on
+  (`gVqxVsqx…`), so its chart had nothing to draw. At my request, Claude loaded the same 36 sample orders into that company on
   the `step-09` branch, the job `db/seed-my-company.ts` does. Every row carries that company's `org_id`,
   so row-level security keeps it separate from every other company's data.
 - The tools also answered correctly from Claude Code (`get_sales_summary`, `list_orders` with 36 orders),
