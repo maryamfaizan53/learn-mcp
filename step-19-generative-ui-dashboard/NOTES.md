@@ -29,6 +29,13 @@ input's own scale) - fixed with `round(avg(order_total), 2)` in `src/sales.ts`'s
 `average_order_value` named question (shared by `answer_business_question` too, not just the
 dashboard), redeployed, and reconfirmed: the KPI card now shows `$135.35`.
 
+## Manual pass in ChatGPT (developer mode)
+
+Same five prompts, same live server, same company. All five passed the same way they did in
+Claude - same tools called, same widgets (Table, Chart, KPI card, Form, Table) rendering, same
+`$135.35` average order value confirming the rounding fix is live. No client-specific differences
+were reported.
+
 ## Still pending
 
 - **Tenant isolation with a second account, through a live client - skipped by choice.** Signing
@@ -42,12 +49,8 @@ dashboard), redeployed, and reconfirmed: the KPI card now shows `$135.35`.
   company's rows; `createOrder` for one company can't be tricked into naming another's customer).
   A live-client click-through would be a second confirmation of the same thing, not new evidence -
   deliberately not chased down given everything else still ahead.
-- **ChatGPT (developer mode)** - the same prompts, repeated there, checking the same two things
-  (right tool, right widget actually rendering) per the testing targets below.
 - **The optional automated eval run** (`npm run evals`) still needs a funded `ANTHROPIC_API_KEY` -
-  not run; the manual pass above is the real verification this step has.
-
-Not tagging `step-19-done` until both of those are done.
+  not run; the manual passes above are the real verification this step has.
 
 ## Original pending list (kept for the exact commands, now done)
 
