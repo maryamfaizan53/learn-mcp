@@ -62,8 +62,8 @@
   // non-pooled connection string for learn_mcp_connector against
   // enterprise_acme>" --caching-disabled`.
   "hyperdrive": [
-    { "binding": "HYPERDRIVE", "id": "fc57a757f2b3498e8ebc00d8be8887ed" },
-    { "binding": "HYPERDRIVE_ENTERPRISE", "id": "8b05ae4d36164f2dabdc8394c4db0cdd" }
+    { "binding": "HYPERDRIVE", "id": "400d16f8ce2d4077af332ee05413f852" },
+    { "binding": "HYPERDRIVE_ENTERPRISE", "id": "11c24d50dc08413ab54ed648866e86e7" }
   ],
   // Caches get_company_settings reads per company (tenantKey(ctx, "settings")),
   // cleared on every update_company_settings write - never the other way

@@ -1,5 +1,8 @@
 # Step 10 notes — Skills over MCP
 
+**Live MCP server:** https://learn-mcp-step-10.maryamfaizan-mcp.workers.dev/mcp
+
+
 ## What this step does
 
 Step 9's server, now shipping know-how alongside its tools: a shared
