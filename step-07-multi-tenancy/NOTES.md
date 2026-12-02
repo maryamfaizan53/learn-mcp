@@ -1,5 +1,7 @@
 # Step 7 notes — multi-tenancy
 
+**Live MCP server:** https://learn-mcp-step-07.maryamfaizan-mcp.workers.dev/mcp
+
 ## What this step does
 
 Turns step 6's single-company-shaped server into one that genuinely
