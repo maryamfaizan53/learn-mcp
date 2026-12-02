@@ -1,5 +1,5 @@
 import { env, tracing } from "cloudflare:workers";
-import { McpServer, inputRequired } from "@modelcontextprotocol/server";
+import { McpServer, inputRequired, MissingRequiredClientCapabilityError } from "@modelcontextprotocol/server";
 import { createMcpHandler } from "agents/mcp/server";
 import { requireMcpAuth } from "@better-auth/mcp";
 import { RESOURCE_MIME_TYPE, registerAppResource, registerAppTool } from "@modelcontextprotocol/ext-apps/server";
@@ -451,10 +451,17 @@ function createServer(): McpServer {
         "every request, never cached.",
       inputSchema: {
         email: z.email().describe("The exact email address of the member to remove."),
+        confirmed: z
+          .boolean()
+          .optional()
+          .describe(
+            "Only set this on a second call, after being asked to confirm - needed only for a client " +
+              "that can't show an interactive confirmation prompt.",
+          ),
       },
       outputSchema: z.object({ removed: z.boolean() }),
     },
-    async ({ email }, mcpCtx) => {
+    async ({ email, confirmed }, mcpCtx) => {
       const ctx = getTenantContext();
       const rateLimited = await enforceRateLimit(ctx);
       if (rateLimited) return rateLimited;
@@ -492,7 +499,7 @@ function createServer(): McpServer {
       const needsConfirmation = await requireConfirmation(
         mcpCtx,
         "remove_member",
-        { email },
+        { email, confirmed },
         `Remove ${email} from your company? They will lose access on their very next call. Reply with confirmed: true to proceed.`,
       );
       if (needsConfirmation) return needsConfirmation;
@@ -1573,14 +1580,25 @@ function createServer(): McpServer {
       // thing that actually changes the plan, so this is safe to call
       // again (it just opens a fresh Checkout session) if the user
       // backs out and asks again.
-      return inputRequired({
-        inputRequests: {
-          checkout: inputRequired.elicitUrl({
-            message: `Opening Stripe Checkout to switch your company to the ${plan} plan ($${PLAN_PRICE_USD[plan as Plan]}/month).`,
-            url,
-          }),
-        },
-      });
+      const message = `Opening Stripe Checkout to switch your company to the ${plan} plan ($${PLAN_PRICE_USD[plan as Plan]}/month).`;
+      try {
+        return inputRequired({
+          inputRequests: {
+            checkout: inputRequired.elicitUrl({ message, url }),
+          },
+        });
+      } catch (error) {
+        if (error instanceof MissingRequiredClientCapabilityError) {
+          // AGENTS.md's "plain two-call fallback for clients without
+          // elicitation": confirmed live (step 21's identical code hit
+          // this for real) - a client that can't open a URL
+          // interactively still gets the real Checkout URL, as plain
+          // text, to open itself. Nothing to confirm on a second call:
+          // the plan only changes once Stripe's own webhook fires.
+          return { content: [{ type: "text", text: `${message} Open this URL to complete checkout: ${url}` }] };
+        }
+        throw error;
+      }
     },
   );
 

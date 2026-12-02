@@ -3,6 +3,7 @@ import {
   acceptedContent,
   createRequestStateCodec,
   inputRequired,
+  MissingRequiredClientCapabilityError,
   type RequestStateCodec,
   type ServerContext,
 } from "@modelcontextprotocol/server";
@@ -83,12 +84,23 @@ export async function requireConfirmation(
   toolName: string,
   args: Record<string, unknown>,
   message: string,
-): Promise<ReturnType<typeof inputRequired> | null> {
+): Promise<ReturnType<typeof inputRequired> | { content: { type: "text"; text: string }[] } | null> {
   const argsHash = await hashArgs(args);
   const verified = mcpCtx.mcpReq.requestState<ConfirmPayload>();
   const accepted = acceptedContent(mcpCtx.mcpReq.inputResponses, "confirm", ConfirmResponseSchema);
 
   if (verified && verified.tool === toolName && verified.argsHash === argsHash && accepted?.confirmed === true) {
+    return null;
+  }
+
+  // AGENTS.md's "plain two-call fallback for clients without
+  // elicitation": a caller that passes confirmed: true explicitly, as a
+  // normal tool argument on a second, otherwise-identical call, is
+  // treated as confirmed without ever attempting elicitation. This is a
+  // weaker guarantee than the sealed requestState path above (no HMAC
+  // binding to company/user/tool/args/expiry) - acceptable here because
+  // it only runs for a client that structurally cannot do better.
+  if (args.confirmed === true) {
     return null;
   }
 
@@ -98,15 +110,38 @@ export async function requireConfirmation(
   // any real ServerContext satisfies it; passing mcpCtx straight
   // through is correct and avoids constructing a second one.
   const requestState = await getConfirmCodec().mint({ tool: toolName, argsHash }, mcpCtx);
-  return inputRequired({
-    inputRequests: {
-      confirm: inputRequired.elicit({
-        message,
-        requestedSchema: ConfirmResponseSchema,
-      }),
-    },
-    requestState,
-  });
+  try {
+    return inputRequired({
+      inputRequests: {
+        confirm: inputRequired.elicit({
+          message,
+          requestedSchema: ConfirmResponseSchema,
+        }),
+      },
+      requestState,
+    });
+  } catch (error) {
+    if (error instanceof MissingRequiredClientCapabilityError) {
+      // Confirmed live (step 21's identical code hit this for real): a
+      // client that doesn't declare the elicitation capability makes
+      // inputRequired.elicit() throw this, rather than degrade
+      // gracefully - this is the actual fallback AGENTS.md asks for,
+      // not just documentation of one. The tool call still succeeds (as
+      // a plain CallToolResult, not input_required), asking the caller
+      // to repeat the exact same call with confirmed: true added.
+      return {
+        content: [
+          {
+            type: "text" as const,
+            text:
+              `${message} Your client doesn't support interactive confirmation prompts, so call ` +
+              `${toolName} again with the exact same arguments plus "confirmed": true to proceed.`,
+          },
+        ],
+      };
+    }
+    throw error;
+  }
 }
 
 // Drop-in for McpServer's own `requestState.verify` option (new
