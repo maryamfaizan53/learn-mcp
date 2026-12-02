@@ -1,5 +1,5 @@
 import { env, tracing } from "cloudflare:workers";
-import { McpServer, inputRequired } from "@modelcontextprotocol/server";
+import { McpServer, inputRequired, MissingRequiredClientCapabilityError } from "@modelcontextprotocol/server";
 import { createMcpHandler } from "agents/mcp/server";
 import { requireMcpAuth } from "@better-auth/mcp";
 import { RESOURCE_MIME_TYPE, registerAppResource, registerAppTool } from "@modelcontextprotocol/ext-apps/server";
@@ -253,10 +253,19 @@ function createServer(): McpServer {
         "Remove a member from your company by email. Admins only, and you can't remove yourself. " +
         "They lose access on their very next call - membership is re-checked against the database on " +
         "every request, never cached. Asks for confirmation first, since this can't be undone.",
-      inputSchema: { email: z.email().describe("The exact email address of the member to remove.") },
+      inputSchema: {
+        email: z.email().describe("The exact email address of the member to remove."),
+        confirmed: z
+          .boolean()
+          .optional()
+          .describe(
+            "Only set this on a second call, after being asked to confirm - needed only for a client " +
+              "that can't show an interactive confirmation prompt.",
+          ),
+      },
       outputSchema: z.object({ removed: z.boolean() }),
     },
-    async ({ email }, mcpCtx) => {
+    async ({ email, confirmed }, mcpCtx) => {
       const ctx = getTenantContext();
       const rateLimited = await enforceRateLimit(ctx);
       if (rateLimited) return rateLimited;
@@ -281,7 +290,7 @@ function createServer(): McpServer {
       const needsConfirmation = await requireConfirmation(
         mcpCtx,
         "remove_member",
-        { email },
+        { email, confirmed },
         `Remove ${email} from your company? They will lose access on their very next call. Reply with confirmed: true to proceed.`,
       );
       if (needsConfirmation) return needsConfirmation;
@@ -610,11 +619,20 @@ function createServer(): McpServer {
       description:
         "Approve a submitted purchase order: marks it received and records the stock receipt. Asks for " +
         "confirmation first, since this changes stock on hand. Admins only. Renders as a report card.",
-      inputSchema: { poId: z.string().min(1) },
+      inputSchema: {
+        poId: z.string().min(1),
+        confirmed: z
+          .boolean()
+          .optional()
+          .describe(
+            "Only set this on a second call, after being asked to confirm - needed only for a client " +
+              "that can't show an interactive confirmation prompt.",
+          ),
+      },
       _meta: { ui: { resourceUri: "ui://widgets/report.html" } },
       outputSchema: REPORT_WIDGET_SCHEMA,
     },
-    async ({ poId }, mcpCtx) => {
+    async ({ poId, confirmed }, mcpCtx) => {
       const ctx = getTenantContext();
       if (ctx.role !== "admin") {
         return { content: [{ type: "text", text: "You must be an admin of this company to approve a purchase order." }], isError: true };
@@ -622,7 +640,7 @@ function createServer(): McpServer {
       const confirmation = await requireConfirmation(
         mcpCtx,
         "approve_purchase_order",
-        { poId },
+        { poId, confirmed },
         `Approve purchase order ${poId}? This records the stock as received and can't be undone through this tool.`,
       );
       if (confirmation) return confirmation;
@@ -862,14 +880,25 @@ function createServer(): McpServer {
         return { content: [{ type: "text", text: "You must be an admin of this company to change its plan." }], isError: true };
       }
       const url = await createUpgradeCheckoutUrl(ctx.orgId, plan as "pro" | "team");
-      return inputRequired({
-        inputRequests: {
-          checkout: inputRequired.elicitUrl({
-            message: `Opening Stripe Checkout to switch your company to the ${plan} plan ($${PLAN_PRICE_USD[plan as Plan]}/month).`,
-            url,
-          }),
-        },
-      });
+      const message = `Opening Stripe Checkout to switch your company to the ${plan} plan ($${PLAN_PRICE_USD[plan as Plan]}/month).`;
+      try {
+        return inputRequired({
+          inputRequests: {
+            checkout: inputRequired.elicitUrl({ message, url }),
+          },
+        });
+      } catch (error) {
+        if (error instanceof MissingRequiredClientCapabilityError) {
+          // AGENTS.md's "plain two-call fallback for clients without
+          // elicitation": a client that can't open a URL interactively
+          // still gets the real Checkout URL, as plain text, to open
+          // itself. Nothing to confirm on a second call here - the plan
+          // only changes once Stripe's own webhook fires, never from a
+          // client round-trip, so there's no confirmation state to seal.
+          return { content: [{ type: "text", text: `${message} Open this URL to complete checkout: ${url}` }] };
+        }
+        throw error;
+      }
     },
   );
 
