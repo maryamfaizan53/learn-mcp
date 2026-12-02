@@ -5,56 +5,77 @@ Staff run the stockroom by asking Claude or ChatGPT in plain language, and the r
 appears in the chat. Built as a genuinely new product on a fresh Neon project and D1 database,
 not an extension of the sales server this course builds everywhere else.
 
-## Still pending: real deployment and live testing
+## Deployed and tested for real
 
-Same real blocker as steps 19 and 20: this sandbox has no Cloudflare credentials and can never run
-`wrangler` against the real account. Everything below needs your own terminal.
+Live at `https://learn-mcp-step-21.maryamfaizan-mcp.workers.dev`. Real infra against the fresh
+`learn-mcp-step-21-stockroom` Neon project (`proud-mouse-10683328`, `main` branch): D1 auth
+database `learn-mcp-step-21-auth` (migration `0001_better_auth.sql` applied), Hyperdrive
+`cf78ed20e9b14f99bf45b81d22d57e8a` / `04e5232a63ff4e6db0124d5ec84b9e9f`, KV
+`c74f11a7f67243e290e244d13710e388`, queue `learn-mcp-step-21-stock-imports` (plus DLQ) - freed from
+the account's 10-config Hyperdrive limit by retiring step-15's own pair (that step is done being
+graded). Stripe set up in test mode the same way as step 20: two Products/Prices (Pro $29/mo, Team
+$99/mo) and a webhook endpoint, created via the Stripe API.
 
-**1. Provision infra.** A fresh Neon **project** (not another branch, since Stockroom is a
-genuinely separate product) already exists: `learn-mcp-step-21-stockroom`
-(`proud-mouse-10683328`), with the full schema and row-level security applied to both its `neondb`
-(shared tier) and `stockroom_enterprise` (dedicated tier) databases, and a least-privilege
-`learn_mcp_connector` role already created (no `BYPASSRLS`). Get its real connection strings from
-the Neon console, then:
+Server health confirmed directly (`curl`): correct `401` challenge on `/mcp`, a real JWKS signing
+key (proving `BETTER_AUTH_SECRET` and the lazily-built `getAuth()`/`sso()` path both work on a live
+request, not just at compile time).
 
-```bash
-wrangler d1 create learn-mcp-step-21-auth
-wrangler hyperdrive create learn-mcp-step-21 --connection-string="<learn_mcp_connector's direct connection string for neondb>" --caching-disabled
-wrangler hyperdrive create learn-mcp-step-21-enterprise --connection-string="<learn_mcp_connector's direct connection string for stockroom_enterprise>" --caching-disabled
-wrangler kv namespace create learn-mcp-step-21-settings
-wrangler queues create learn-mcp-step-21-stock-imports
-wrangler queues create learn-mcp-step-21-stock-imports-dlq
-```
+**Two real bugs found and fixed during this pass:**
 
-Then apply the D1 schema (the auth tables, including the `ssoProvider` table the `sso()` plugin
-needs - already regenerated and committed as `migrations/0001_better_auth.sql`):
+1. **Worker startup exceeded Cloudflare's CPU-time limit** (`Script startup exceeded CPU time
+   limit`, code 10021) on first deploy. `@better-auth/sso` pulls in `samlify`, `tldts` and
+   `@xmldom/xmldom`, which do real synchronous work (large embedded datasets, XML/crypto library
+   init) at module-import time - counted toward the startup check even though `sso()` itself was
+   never called until a request built the auth instance. Fixed by making the `@better-auth/sso`
+   import dynamic inside `buildAuth()` (`src/auth.ts`), same lazy-construction pattern already used
+   for the rest of that function; `getAuth()` and its three call sites in `src/index.ts` became
+   `async`/`await` to match.
+2. **`db/seed-my-company.ts` failed every insert** with `new row violates row-level security
+   policy` - it never set `app.tenant_id` before writing, so RLS's `WITH CHECK` rejected every row.
+   The script's own "already seeded" pre-check was silently broken too (RLS hid every row from an
+   unscoped `SELECT`, not just writes), which would have duplicated data on a second run despite
+   the script's own "safe to re-run" claim. Fixed by setting `app.tenant_id` once at the session
+   level right after connecting - this one-shot CLI script holds a single connection for its whole
+   run, unlike the server's pooled connections, where `forTenant` scopes it per transaction instead.
 
-```bash
-wrangler d1 execute learn-mcp-step-21-auth --remote --file=migrations/0001_better_auth.sql
-```
+**Manual pass in Claude and ChatGPT (developer mode) - core Stockroom flow, watched live, against
+seeded demo data** (`npm run seed -- <org-id>`, after the RLS fix above):
 
-**2. Set up Stripe in test mode** (never live mode): same steps as step 20's own NOTES.md - two
-Products with recurring Prices for pro ($29/mo) and team ($99/mo), a webhook endpoint at
-`/stripe/webhook` subscribed to `checkout.session.completed`, `customer.subscription.updated` and
-`customer.subscription.deleted`, secret key and webhook signing secret both set as Wrangler
-secrets.
+| # | Step | Tool | Result |
+| --- | --- | --- | --- |
+| 1 | "Give me a quick snapshot of the stockroom" | `get_dashboard_overview` | PASS - 3 SKUs, 3 low on stock, $127.50 stock value |
+| 2 | "List our products" | `list_products` | PASS - Table widget, 3 seeded products |
+| 3 | "List our suppliers" | `list_suppliers` | PASS - Table widget, 2 seeded suppliers |
+| 4 | "What's my current plan?" | `get_my_plan` | PASS - `free`, usage out of 100 |
+| 5 | "Record a purchase order for 50 lug nuts from Acme Supply Co" | `create_purchase_order` | PASS - correct line total ($8.50 × 50 = $425.00) |
+| 6 | "Upgrade us to the Pro plan" | `upgrade_plan` | PASS (after the Stripe-key fix below) - confirmation UI, real Checkout, webhook, plan flipped to `pro` with a 2000-call limit |
 
-**3. Fill in `wrangler.jsonc`'s `REPLACE_WITH_STEP21_*` placeholders**, deploy, set
-`BETTER_AUTH_SECRET` (a **fresh** value here - this step's D1 database is its own, nothing to stay
-compatible with), `REQUEST_STATE_HMAC_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, deploy
-again.
+A third bug, this one in the *deployment process* rather than the code: `STRIPE_SECRET_KEY` was set
+twice with a corrupted value before it worked - once because it was set with the key used before a
+precautionary rotation (invalidated), and once because `wrangler secret put`'s interactive masked
+prompt stored the literal masked placeholder text instead of the pasted value under Windows
+Terminal (confirmed via `wrangler tail`: the Authorization header's raw bytes were the UTF-8 bytes
+for the bullet character `•`, repeated, not a real key). Fixed by piping the value directly via
+stdin (`echo "<key>" | wrangler secret put STRIPE_SECRET_KEY`) instead of the interactive prompt.
 
-**4. Register a sample tenant for each tier** against the real deployed server before testing -
-sign up once for a shared-tier company (the default) and, to actually exercise the dedicated-tier
-path for real rather than just in `test/tenancy.test.ts`'s own direct-context check, insert a row
-in the shared `tenants` table setting that company's `tier` to `'dedicated'` and point
-`HYPERDRIVE_ENTERPRISE` at `stockroom_enterprise`.
+## Honest gaps
 
-**5. Test it**: connect in Claude and ChatGPT, run the 20 prompts in `evals/prompts.json` by hand
-(see "Honest gaps" - this step's own script asks for 25), checking both which tool got called and
-which widget rendered, and record results.
-
-Only once all of this has actually happened should this step be tagged `step-21-done`.
+- `find_products` (semantic search) returns nothing for a real signed-in company's own products -
+  `db/embed.ts` only ever generates `description_embedding`s for the course's fixed demo company,
+  never for a company that signs up and seeds its own data via `seed-my-company.ts`. This is a real
+  product gap, not something exercised in this pass: a real deployment would need either an
+  `add_product` tool that embeds on write, or an extension to the seed/embed scripts.
+- The dedicated-tier path (a company with `tier = 'dedicated'`, routed to `HYPERDRIVE_ENTERPRISE`)
+  was not exercised against the live deployed server in this pass - only the shared tier was
+  signed up and tested. `test/tenancy.test.ts` still covers the underlying isolation guarantee
+  directly against the database.
+- `approve_purchase_order` (the report-card widget, confirmation-gated) was not exercised live -
+  only `create_purchase_order` was tested.
+- The `sso()` plugin itself was never configured against a real identity provider - only its
+  registration (and the fix for its startup-time cost) was verified; see SECURITY.md for what a
+  real SSO setup would need.
+- `evals/prompts.json`'s full prompt set was not run by hand in this pass - only the six-step core
+  flow above was watched live.
 
 ## Architecture: requirements to technology
 
