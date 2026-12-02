@@ -60,22 +60,41 @@ stdin (`echo "<key>" | wrangler secret put STRIPE_SECRET_KEY`) instead of the in
 
 ## Honest gaps
 
-- `find_products` (semantic search) returns nothing for a real signed-in company's own products -
-  `db/embed.ts` only ever generates `description_embedding`s for the course's fixed demo company,
-  never for a company that signs up and seeds its own data via `seed-my-company.ts`. This is a real
-  product gap, not something exercised in this pass: a real deployment would need either an
-  `add_product` tool that embeds on write, or an extension to the seed/embed scripts.
+- **`find_products` (product semantic search) returns nothing for a real signed-in company's own
+  products** - `db/embed.ts` only ever generates `description_embedding`s for the course's fixed
+  demo company, never for a company that signs up and seeds its own data via
+  `seed-my-company.ts`. Confirmed still true in the full eval pass (`evals/results.md`, #9 and
+  #25). A real deployment would need either an `add_product` tool that embeds on write, or an
+  extension to the seed/embed scripts. **This gap is narrower than it first looked**: it's specific
+  to products, not "semantic search in general" - `search_supplier_terms` (the other search-by-
+  meaning tool) was tested for real in the eval pass (`evals/results.md`, #8 and #17) by adding an
+  actual supplier-terms document through `add_supplier_term_document`, and it embedded on write and
+  returned correctly-ranked, cited passages immediately. So the Core "search by meaning" row is
+  genuinely met for one of its two tools; only the product-description side has the gap.
 - The dedicated-tier path (a company with `tier = 'dedicated'`, routed to `HYPERDRIVE_ENTERPRISE`)
   was not exercised against the live deployed server in this pass - only the shared tier was
   signed up and tested. `test/tenancy.test.ts` still covers the underlying isolation guarantee
   directly against the database.
-- `approve_purchase_order` (the report-card widget, confirmation-gated) was not exercised live -
-  only `create_purchase_order` was tested.
 - The `sso()` plugin itself was never configured against a real identity provider - only its
   registration (and the fix for its startup-time cost) was verified; see SECURITY.md for what a
   real SSO setup would need.
-- `evals/prompts.json`'s full prompt set was not run by hand in this pass - only the six-step core
-  flow above was watched live.
+- `bulk_import_stock_count`/`get_import_status` and `submit_draft`/`remove_member`/
+  `update_company_settings` were checked for the correct tool existing with the correct schema
+  (`evals/results.md`, #10, #11, #21, #23, #24) but not executed for real in this pass - each would
+  have duplicated an already-verified path, changed real account state not needed for the test, or
+  (for `remove_member`) locked out the only admin on this test account.
+
+## Evaluation results: done
+
+`evals/results.md` now has a full run of all 25 prompts in `evals/prompts.json` against the live
+deployed server - 19 passed on direct execution (including two, `approve_purchase_order` and
+`add_supplier_term_document`, that were genuinely exercised for the first time: approving a real
+purchase order correctly moved stock on hand from 15 to 65 units), 2 failed on the known
+`find_products` gap above, and 4 were deliberately not executed for the reasons given there. This
+was run as a real MCP client calling the real deployed tools, not the automated
+`npm run evals` script (that script needs a funded `ANTHROPIC_API_KEY`, set up separately per
+`evals/README.md`, and only checks tool selection - this pass checked actual tool *output*, which
+is the stronger evidence).
 
 ## Architecture: requirements to technology
 
