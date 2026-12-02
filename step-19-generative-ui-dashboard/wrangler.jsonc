@@ -55,7 +55,7 @@
   // Hyperdrive limit after step 18, so a second environment here would
   // need a second pair of configs this account doesn't have room for.
   "vars": {
-    "MCP_BASE_URL": "http://localhost:8787"
+    "MCP_BASE_URL": "https://learn-mcp-step-19.maryamfaizan-mcp.workers.dev"
   },
   // Hyperdrive pools and speeds up the connection to Neon from Workers.
   // HYPERDRIVE is the SHARED-tier binding: every company on the shared
@@ -77,15 +77,15 @@
   // non-pooled connection string for learn_mcp_connector against
   // enterprise_acme>" --caching-disabled`.
   "hyperdrive": [
-    { "binding": "HYPERDRIVE", "id": "REPLACE_WITH_STEP19_SHARED_HYPERDRIVE_ID" },
-    { "binding": "HYPERDRIVE_ENTERPRISE", "id": "REPLACE_WITH_STEP19_ENTERPRISE_HYPERDRIVE_ID" }
+    { "binding": "HYPERDRIVE", "id": "02880c72f4ed458fb635a9af79625254" },
+    { "binding": "HYPERDRIVE_ENTERPRISE", "id": "2e5ece0c22834f5b8bca33f74c1623c4" }
   ],
   // Caches get_company_settings reads per company (tenantKey(ctx, "settings")),
   // cleared on every update_company_settings write - never the other way
   // round, so a stale read is at worst a few minutes old, never wrong after
   // a write. Created with `wrangler kv namespace create
   // learn-mcp-step-19-settings`. Not a secret.
-  "kv_namespaces": [{ "binding": "SETTINGS_CACHE", "id": "REPLACE_WITH_STEP19_SETTINGS_KV_ID" }],
+  "kv_namespaces": [{ "binding": "SETTINGS_CACHE", "id": "7770c4c3b238491da609f1787e00a848" }],
   // Bulk order imports (src/imports.ts, bulk_import_orders/queue()):
   // the tool is the producer, this same Worker's queue() handler is
   // the consumer. Queue names are account-wide, so they're prefixed
