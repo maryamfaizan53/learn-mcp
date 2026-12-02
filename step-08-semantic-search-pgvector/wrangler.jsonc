@@ -69,8 +69,8 @@
   // enterprise_acme, regardless of what each is called on Cloudflare's
   // side.
   "hyperdrive": [
-    { "binding": "HYPERDRIVE", "id": "9604aa33ec084bf680e07ea87a5cc130" },
-    { "binding": "HYPERDRIVE_ENTERPRISE", "id": "fd89090d9ce14e438d6be82455008adf" }
+    { "binding": "HYPERDRIVE", "id": "01f48b55b3c74709abc6c7cdad8a401a" },
+    { "binding": "HYPERDRIVE_ENTERPRISE", "id": "0a845d66d0054e3aad75c57de94ed755" }
   ],
   // Caches get_company_settings reads per company (tenantKey(ctx, "settings")),
   // cleared on every update_company_settings write - never the other way

@@ -1,5 +1,7 @@
 # Step 8 notes — search by meaning with pgvector
 
+**Live MCP server:** https://learn-mcp-step-08.maryamfaizan-mcp.workers.dev/mcp
+
 ## What this step does
 
 Step 7's multi-tenant sales server, now able to answer questions about
