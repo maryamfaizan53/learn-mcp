@@ -230,6 +230,14 @@ every previous time.
 
 - SSO (carried over as optional from steps 4-5) - not attempted.
 
-## ChatGPT testing
+## Cross-client testing: confirmed
 
-Not tested against ChatGPT (developer mode) - only Claude/claude.ai, per the time available this session. This step has not been verified there; add a ChatGPT connector pointed at this step's deployed `/mcp` URL and confirm before treating this step as fully submission-ready.
+Tested live against the redeployed `learn-mcp-step-06` Worker (Hyperdrive config recreated on the
+new step-06 Neon branch) on 2026-12-02, with the same two prompts in both clients:
+
+- **Claude**: `describe_schema` listed the public schema (7 tables) and `answer_business_question`
+  (`monthly_revenue`) returned the 2026 totals, $4,983.83 across the year.
+- **ChatGPT** (custom connector): the same two calls returned the same schema and the same
+  monthly revenue total.
+
+Screenshots: `screenshots/claude-schema-and-revenue.png` and `screenshots/chatgpt-schema-and-revenue.png`.
