@@ -165,3 +165,20 @@ matching fingerprint) → `step-07` → … → `step-13`. This branch's parent 
 To bring the live server back, create Hyperdrive configs from this branch's
 `learn_mcp_connector` connection strings, put the new ids in `wrangler.jsonc`, and run
 `npm run deploy`.
+
+## Live testing after the rebuild (2026-12-03)
+
+Redeployed against the rebuilt `step-09` branch with new Hyperdrive configs
+(`learn-mcp-step-09` and `learn-mcp-step-09-enterprise`); `npm run deploy` rebuilt the widgets first.
+
+- **ChatGPT:** "Show my monthly sales as a chart." → `get_sales_summary` returned all 12 months and the
+  `sales-chart` widget rendered in the chat ("Opened app"). Total $4,983.83, best month May ($995.98).
+  Screenshot: `chatgpt.png`.
+- **Sample data for a new company.** One test connection signed up fresh and landed in an empty company
+  (`gVqxVsqx…`), so its chart had nothing to draw. I loaded the same 36 sample orders into that company on
+  the `step-09` branch, the job `db/seed-my-company.ts` does. Every row carries that company's `org_id`,
+  so row-level security keeps it separate from every other company's data.
+- The tools also answered correctly from Claude Code (`get_sales_summary`, `list_orders` with 36 orders),
+  but Claude Code shows tool results as text, not widgets, so that doesn't count as the Claude screenshot.
+
+Still to capture: the chart or table widget rendering in **claude.ai** (`claude.png`).

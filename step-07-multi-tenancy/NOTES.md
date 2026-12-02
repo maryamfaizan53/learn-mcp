@@ -141,3 +141,22 @@ matching fingerprint) → `step-07` → … → `step-13`. This branch's parent 
 To bring the live server back, create Hyperdrive configs from this branch's
 `learn_mcp_connector` connection strings, put the new ids in `wrangler.jsonc`, and run
 `npm run deploy`.
+
+## Live testing after the rebuild (2026-12-03)
+
+Redeployed against the rebuilt `step-07` branch with new Hyperdrive configs
+(`learn-mcp-step-07` and `learn-mcp-step-07-enterprise`), then tested with real accounts.
+Each sign-up gets its own company, and the company always comes from the sign-in token:
+
+| Client | Signed in as | Company ID | Orders seen | Ask for `demo-company`'s orders |
+| --- | --- | --- | --- | --- |
+| ChatGPT | maryam's company | `EWD7OX9Y…` | 36 | refused: no tool accepts a company |
+| Claude | bawany's company | `4MXq2qAP…` | 0 | refused |
+| Claude | maryam's company (a second account with the same name) | `V47R8Pgk…` | 0 | refused |
+
+Two companies with the same display name still see different data, because isolation is by company ID,
+not by name. The server keeps you logged in with a cookie, so switching user means a private browser
+window or reconnecting the connector.
+
+Screenshots: `chatgpt.png` (User A in ChatGPT), `claude-2.png` (User B in Claude).
+Still to capture: User A's orders in claude.ai (`claude.png`) and User B in ChatGPT.

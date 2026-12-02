@@ -179,3 +179,18 @@ matching fingerprint) → `step-07` → … → `step-13`. This branch's parent 
 To bring the live server back, create Hyperdrive configs from this branch's
 `learn_mcp_connector` connection strings, put the new ids in `wrangler.jsonc`, and run
 `npm run deploy`.
+
+## Live testing after the rebuild (2026-12-03)
+
+Redeployed against the rebuilt `step-08` branch with new Hyperdrive configs
+(`learn-mcp-step-08` and `learn-mcp-step-08-enterprise`). In ChatGPT, signed in as maryam's company:
+
+- `add_policy_document` saved "Sales Policy" (5 passages), embedded by Workers AI on the deployed server.
+- **Cited answer:** "Can a rep give a 15% discount on a $600 order?" → **No**, citing Sales Policy
+  line 1 (up to 10% without approval, similarity 77.61%) and line 2 (above 10% needs written manager
+  approval, similarity 70.75%).
+- **Abstention:** "How many vacation days do employees get?" → no passage above the threshold, so it
+  said the policy doesn't cover this instead of guessing.
+
+Still to capture: readable `chatgpt.png` / `chatgpt-2.png`, the same two answers in claude.ai, and
+the project defence video link.
