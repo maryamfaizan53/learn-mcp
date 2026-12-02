@@ -30,7 +30,7 @@ other's data).
 
 - Deployed to `https://learn-mcp-step-18-staging.maryamfaizan-mcp.workers.dev`
   (`wrangler deploy --env staging`), with real Hyperdrive ids
-  (`34737ef777294a2f8c08a6cb43fc99aa`/`8cd3156ef1bd415db01bef78a77e7d23`) and KV id
+  (`b57ba3f257814b94a13782ac5f277ad7`/`90bdb115a8704882babad2439ef30f23`) and KV id
   (`80fa666b3ce6439f8ce301c9891f6647`), both secrets set.
 - **A real practice rollback was done against it**, both directions, using the exact commands
   `RELEASE_CHECKLIST.md` documents:

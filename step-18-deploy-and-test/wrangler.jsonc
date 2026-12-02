@@ -215,8 +215,8 @@
       // this step's own step-18 branch, which the base config above
       // uses directly) - see NOTES.md for the real ids.
       "hyperdrive": [
-        { "binding": "HYPERDRIVE", "id": "34737ef777294a2f8c08a6cb43fc99aa" },
-        { "binding": "HYPERDRIVE_ENTERPRISE", "id": "8cd3156ef1bd415db01bef78a77e7d23" }
+        { "binding": "HYPERDRIVE", "id": "b57ba3f257814b94a13782ac5f277ad7" },
+        { "binding": "HYPERDRIVE_ENTERPRISE", "id": "90bdb115a8704882babad2439ef30f23" }
       ],
       "kv_namespaces": [{ "binding": "SETTINGS_CACHE", "id": "80fa666b3ce6439f8ce301c9891f6647" }],
       "queues": {
