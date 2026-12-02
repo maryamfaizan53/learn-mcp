@@ -1,6 +1,47 @@
 # Step 19 notes: Generative UI dashboard
 
-## Still pending: real deployment and live testing
+## Deployed and tested for real
+
+Live at `https://learn-mcp-step-19.maryamfaizan-mcp.workers.dev`. Real infra: Hyperdrive
+`02880c72f4ed458fb635a9af79625254` / `2e5ece0c22834f5b8bca33f74c1623c4`, KV
+`7770c4c3b238491da609f1787e00a848`, queues `learn-mcp-step-19-order-imports`/`-events` (plus
+DLQs) - freed from the account's 10-config Hyperdrive limit by retiring step-18-staging's own
+pair (that step is done being graded).
+
+Server health confirmed directly (`curl`): correct `401` challenge on `/mcp`, correct OAuth
+discovery metadata, a real JWKS signing key (proving `BETTER_AUTH_SECRET` correctly decrypted the
+shared D1 key).
+
+**Manual pass in Claude - all 5 widget types confirmed rendering for real, not just returning
+correct data:**
+
+| # | Prompt | Tool | Widget | Result |
+| --- | --- | --- | --- | --- |
+| 1 | "This quarter's orders" | `list_orders` | Table | PASS |
+| 2 | "Revenue breakdown by product" | `get_sales_summary` | Chart | PASS |
+| 3 | "Quick business snapshot" | `get_dashboard_overview` | KPI card | PASS |
+| 4 | "Place a new order for Acme Corp" | `new_order_form` | Form | PASS |
+| 5 | "Team members and roles" | `list_company_members` | Table | PASS |
+
+One real bug found and fixed during this pass: `get_dashboard_overview`'s "Average order value"
+came back as `"135.3467567567567568"` (Postgres's `avg()` on a NUMERIC doesn't truncate to the
+input's own scale) - fixed with `round(avg(order_total), 2)` in `src/sales.ts`'s
+`average_order_value` named question (shared by `answer_business_question` too, not just the
+dashboard), redeployed, and reconfirmed: the KPI card now shows `$135.35`.
+
+## Still pending
+
+- **Tenant isolation with a second account** - the manual pass above used only one signed-in
+  company; the submission checklist's own tenant-isolation item still needs a second account
+  confirming it sees none of the first company's data.
+- **ChatGPT (developer mode)** - the same prompts, repeated there, checking the same two things
+  (right tool, right widget actually rendering) per the testing targets below.
+- **The optional automated eval run** (`npm run evals`) still needs a funded `ANTHROPIC_API_KEY` -
+  not run; the manual pass above is the real verification this step has.
+
+Not tagging `step-19-done` until both of those are done.
+
+## Original pending list (kept for the exact commands, now done)
 
 Everything in this step that doesn't need a live, deployed server is done (see below). What's
 still open needs your own terminal, because this sandbox has no Cloudflare credentials and can
