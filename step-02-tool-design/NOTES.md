@@ -78,6 +78,14 @@ Deployed URL for clients: `https://learn-mcp-step-02.<your-subdomain>.workers.de
 5. "Get the note with id `not-a-real-id`."  → should call `get_note` and come back with the clear
    "no note with id ... exists" message, not a crash.
 
-## ChatGPT testing
+## Cross-client testing: confirmed
 
-Not tested against ChatGPT (developer mode) - only Claude/claude.ai, per the time available this session. This step has not been verified there; add a ChatGPT connector pointed at this step's deployed `/mcp` URL and confirm before treating this step as fully submission-ready.
+Tested for real against the deployed `learn-mcp-step-02` Worker, in both clients, on 2026-12-02,
+using prompt 1 above ("Create a note that says 'buy groceries', then list my notes and show me the
+full text of that note"):
+
+- **ChatGPT** (custom connector): `create_note` → `list_notes` → `get_note` all ran in sequence.
+  The new note and an existing one both showed up in the list (same preview text, different ids,
+  correctly distinguished), and the full text of the new note came back as exactly "buy groceries".
+- **Claude** (custom connector): the same three-tool sequence, same result - new note created,
+  listed among the existing notes, full text verified to match.
