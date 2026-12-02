@@ -414,10 +414,17 @@ function createServer(): McpServer {
         "every request, never cached.",
       inputSchema: {
         email: z.email().describe("The exact email address of the member to remove."),
+        confirmed: z
+          .boolean()
+          .optional()
+          .describe(
+            "Only set this on a second call, after being asked to confirm - needed only for a client " +
+              "that can't show an interactive confirmation prompt.",
+          ),
       },
       outputSchema: z.object({ removed: z.boolean() }),
     },
-    async ({ email }, mcpCtx) => {
+    async ({ email, confirmed }, mcpCtx) => {
       const ctx = getTenantContext();
       const rateLimited = await enforceRateLimit(ctx);
       if (rateLimited) return rateLimited;
@@ -455,7 +462,7 @@ function createServer(): McpServer {
       const needsConfirmation = await requireConfirmation(
         mcpCtx,
         "remove_member",
-        { email },
+        { email, confirmed },
         `Remove ${email} from your company? They will lose access on their very next call. Reply with confirmed: true to proceed.`,
       );
       if (needsConfirmation) return needsConfirmation;
