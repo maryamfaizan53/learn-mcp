@@ -1,0 +1,122 @@
+import { env } from "cloudflare:workers";
+import {
+  acceptedContent,
+  createRequestStateCodec,
+  inputRequired,
+  type RequestStateCodec,
+  type ServerContext,
+} from "@modelcontextprotocol/server";
+import { z } from "zod";
+import { getTenantContext } from "./identity";
+
+declare global {
+  namespace Cloudflare {
+    interface Env {
+      REQUEST_STATE_HMAC_KEY: string;
+    }
+  }
+}
+
+// This is real, current (2026-07-28) SDK support, not a hand-rolled
+// workaround like step 14's tasks/get or step 15's subscriptions/listen -
+// createRequestStateCodec/inputRequired/acceptedContent are documented,
+// exported, and exactly match AGENTS.md's own description of this
+// pattern ("the stateless input_required pattern with a requestState
+// sealed by HMAC and bound to company, user, tool, arguments and an
+// expiry"). Confirmed by reading the shipped .d.mts, not assumed.
+
+const ConfirmResponseSchema = z.object({ confirmed: z.boolean() });
+
+interface ConfirmPayload {
+  tool: string;
+  argsHash: string;
+}
+
+// Cached per isolate, not per request - the codec itself is stateless
+// (the key never changes within a deployment), so there's nothing
+// request-specific to rebuild each time.
+let codec: RequestStateCodec<ConfirmPayload> | undefined;
+
+function getConfirmCodec(): RequestStateCodec<ConfirmPayload> {
+  if (!codec) {
+    codec = createRequestStateCodec<ConfirmPayload>({
+      key: env.REQUEST_STATE_HMAC_KEY,
+      ttlSeconds: 300,
+      // Bound to the verified tenant context, never anything from the
+      // request itself - a requestState minted for one company/user
+      // fails verification outright if echoed by a different one, even
+      // if every other field matches. getTenantContext() resolves here
+      // the same way it does inside tasks/get and subscriptions/listen:
+      // this hook runs inside the same tenantStorage.run() call every
+      // request is wrapped in (src/index.ts's fetch()).
+      bind: () => {
+        const ctx = getTenantContext();
+        return `${ctx.orgId}\0${ctx.userId}`;
+      },
+    });
+  }
+  return codec;
+}
+
+async function hashArgs(args: Record<string, unknown>): Promise<string> {
+  const bytes = new TextEncoder().encode(JSON.stringify(args, Object.keys(args).sort()));
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+// Call signature deliberately mirrors enforceRateLimit's two-line shape
+// (`const x = await requireConfirmation(...); if (x) return x;`) - same
+// reason: every destructive tool's handler reads the same at every
+// call site. Returns null once the caller has confirmed THIS exact
+// tool call (bound to their own company/user, the same tool name, and
+// a hash of these exact arguments) - a confirmation minted for
+// different arguments, a different tool, a different user, or one
+// that's simply expired (5 minutes) all fail verification or the
+// payload comparison below, and a fresh confirmation is asked for
+// instead of silently proceeding.
+export async function requireConfirmation(
+  mcpCtx: ServerContext & {
+    mcpReq: { inputResponses?: Record<string, unknown>; requestState: <T = unknown>() => T | undefined };
+  },
+  toolName: string,
+  args: Record<string, unknown>,
+  message: string,
+): Promise<ReturnType<typeof inputRequired> | null> {
+  const argsHash = await hashArgs(args);
+  const verified = mcpCtx.mcpReq.requestState<ConfirmPayload>();
+  const accepted = acceptedContent(mcpCtx.mcpReq.inputResponses, "confirm", ConfirmResponseSchema);
+
+  if (verified && verified.tool === toolName && verified.argsHash === argsHash && accepted?.confirmed === true) {
+    return null;
+  }
+
+  // mint() requires ctx whenever the codec was built with a bind
+  // callback (it throws a TypeError otherwise) - the bind callback
+  // itself ignores this value and reads getTenantContext() instead, so
+  // any real ServerContext satisfies it; passing mcpCtx straight
+  // through is correct and avoids constructing a second one.
+  const requestState = await getConfirmCodec().mint({ tool: toolName, argsHash }, mcpCtx);
+  return inputRequired({
+    inputRequests: {
+      confirm: inputRequired.elicit({
+        message,
+        requestedSchema: ConfirmResponseSchema,
+      }),
+    },
+    requestState,
+  });
+}
+
+// Drop-in for McpServer's own `requestState.verify` option (new
+// McpServer({ ..., requestState: { verify: verifyConfirmRequestState } })).
+// Runs before any tool handler, on every retried multi-round-trip
+// request - a requestState that fails HMAC verification, has expired,
+// or was bound to a different company/user never reaches
+// requireConfirmation's own payload check at all; the SDK answers it
+// with the frozen `-32602 Invalid or expired requestState` error
+// itself.
+export function verifyConfirmRequestState(state: string, ctx: unknown): Promise<ConfirmPayload> {
+  return getConfirmCodec().verify(state, ctx as Parameters<RequestStateCodec<ConfirmPayload>["verify"]>[1]);
+}
