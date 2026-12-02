@@ -105,3 +105,23 @@ free.
 ## ChatGPT testing
 
 Not tested against ChatGPT (developer mode) - only Claude/claude.ai, per the time available this session. This step has not been verified there; add a ChatGPT connector pointed at this step's deployed `/mcp` URL and confirm before treating this step as fully submission-ready.
+
+## Database (rebuilt 2026-12-02)
+
+This step's Neon branch is **`step-11`** (`br-autumn-sun-bd727zm1`) in a separate Neon project,
+**`learn-mcp-steps-07-13`**. The original `step-11` branch was deleted earlier to stay
+under the free plan's 10-branch limit in the main `mcp-tool` project, which is now full
+(`production`, `step-05`, `step-06`, `step-14` to `step-20`). So steps 07 to 13 live together
+in their own project, still one branch per step, chained the way the step READMEs describe:
+`step-06-base` (an exact copy of `step-06`: same schema, and both companies' 36 orders with a
+matching fingerprint) → `step-07` → … → `step-13`. This branch's parent is `step-10`.
+
+- `neondb` (shared tier) and `enterprise_acme` (dedicated tier) both have migrations
+  0001-0009 applied, recorded in `schema_migrations` the same way `npm run migrate` does.
+- `learn_mcp_connector` is a plain read/write role (no `BYPASSRLS`). Checked as that role:
+  with no tenant set it sees 0 orders, and as `demo-company` it sees its own 36 and 0 rows
+  of the other company's.
+
+To bring the live server back, create Hyperdrive configs from this branch's
+`learn_mcp_connector` connection strings, put the new ids in `wrangler.jsonc`, and run
+`npm run deploy`.

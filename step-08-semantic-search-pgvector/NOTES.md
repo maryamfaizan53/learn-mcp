@@ -157,3 +157,23 @@ the numbers and the threshold tuning that followed).
 - Cross-client testing (Claude and ChatGPT) with the real deployed
   server - same two users, two companies, cited answer and abstention
   pattern as every step since 7, not yet walked through interactively.
+
+## Database (rebuilt 2026-12-02)
+
+This step's Neon branch is **`step-08`** (`br-royal-feather-bdykqyob`) in a separate Neon project,
+**`learn-mcp-steps-07-13`**. The original `step-08` branch was deleted earlier to stay
+under the free plan's 10-branch limit in the main `mcp-tool` project, which is now full
+(`production`, `step-05`, `step-06`, `step-14` to `step-20`). So steps 07 to 13 live together
+in their own project, still one branch per step, chained the way the step READMEs describe:
+`step-06-base` (an exact copy of `step-06`: same schema, and both companies' 36 orders with a
+matching fingerprint) → `step-07` → … → `step-13`. This branch's parent is `step-07`.
+
+- `neondb` (shared tier) and `enterprise_acme` (dedicated tier) both have migrations
+  0001-0008 applied, recorded in `schema_migrations` the same way `npm run migrate` does.
+- `learn_mcp_connector` is a plain read/write role (no `BYPASSRLS`). Checked as that role:
+  with no tenant set it sees 0 orders, and as `demo-company` it sees its own 36 and 0 rows
+  of the other company's.
+
+To bring the live server back, create Hyperdrive configs from this branch's
+`learn_mcp_connector` connection strings, put the new ids in `wrangler.jsonc`, and run
+`npm run deploy`.

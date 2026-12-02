@@ -116,11 +116,26 @@ this step's code. Run for real once deployed.
 
 - Per-company SSO (step 7's prompt 6, explicitly optional) - not
   attempted, given this step's deadline.
-- Deployment and cross-client testing (Claude and ChatGPT, two companies).
-  The real D1, Hyperdrive and KV ids are now in `wrangler.jsonc`, but as of
-  2026-12-02 this step's database is gone: there is no `step-07` branch in
-  the Neon project any more, and step 12 deleted this step's two Hyperdrive
-  configs to stay under Cloudflare's 10-config cap. Before submitting, recreate
-  the `step-07` branch (from `step-05`), run `npm run migrate` and `npm run seed`
-  against it, recreate both Hyperdrive configs, put the new ids in
-  `wrangler.jsonc` and redeploy, the same way step 06 was brought back.
+- Deployment and cross-client testing (Claude and ChatGPT, two companies):
+  redeploy against the rebuilt `step-07` branch (see "Database" below), then
+  test in both clients.
+
+## Database (rebuilt 2026-12-02)
+
+This step's Neon branch is **`step-07`** (`br-lingering-rain-bdo49lpm`) in a separate Neon project,
+**`learn-mcp-steps-07-13`**. The original `step-07` branch was deleted earlier to stay
+under the free plan's 10-branch limit in the main `mcp-tool` project, which is now full
+(`production`, `step-05`, `step-06`, `step-14` to `step-20`). So steps 07 to 13 live together
+in their own project, still one branch per step, chained the way the step READMEs describe:
+`step-06-base` (an exact copy of `step-06`: same schema, and both companies' 36 orders with a
+matching fingerprint) → `step-07` → … → `step-13`. This branch's parent is `step-06-base`.
+
+- `neondb` (shared tier) and `enterprise_acme` (dedicated tier) both have migrations
+  0001-0006 applied, recorded in `schema_migrations` the same way `npm run migrate` does.
+- `learn_mcp_connector` is a plain read/write role (no `BYPASSRLS`). Checked as that role:
+  with no tenant set it sees 0 orders, and as `demo-company` it sees its own 36 and 0 rows
+  of the other company's.
+
+To bring the live server back, create Hyperdrive configs from this branch's
+`learn_mcp_connector` connection strings, put the new ids in `wrangler.jsonc`, and run
+`npm run deploy`.
