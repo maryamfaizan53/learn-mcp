@@ -41,7 +41,7 @@
     {
       "binding": "DB",
       "database_name": "learn-mcp-step-21-auth",
-      "database_id": "REPLACE_WITH_STEP21_AUTH_D1_ID"
+      "database_id": "d482918e-6612-48ef-a70e-32528430b0fe"
     }
   ],
   // The exact URL this Worker is reachable at - tokens are bound to
@@ -52,7 +52,7 @@
   // 19-20: this step's own script doesn't ask for environments, and
   // the account's Hyperdrive slots stay tight.
   "vars": {
-    "MCP_BASE_URL": "http://localhost:8787",
+    "MCP_BASE_URL": "https://learn-mcp-step-21.maryamfaizan-mcp.workers.dev",
     "STRIPE_PRICE_PRO": "REPLACE_WITH_YOUR_STRIPE_TEST_MODE_PRO_PRICE_ID",
     "STRIPE_PRICE_TEAM": "REPLACE_WITH_YOUR_STRIPE_TEST_MODE_TEAM_PRICE_ID"
   },
@@ -71,13 +71,13 @@
   // database (see TENANCY.md) - created the same way, pointed at that
   // database instead.
   "hyperdrive": [
-    { "binding": "HYPERDRIVE", "id": "REPLACE_WITH_STEP21_SHARED_HYPERDRIVE_ID" },
-    { "binding": "HYPERDRIVE_ENTERPRISE", "id": "REPLACE_WITH_STEP21_ENTERPRISE_HYPERDRIVE_ID" }
+    { "binding": "HYPERDRIVE", "id": "cf78ed20e9b14f99bf45b81d22d57e8a" },
+    { "binding": "HYPERDRIVE_ENTERPRISE", "id": "04e5232a63ff4e6db0124d5ec84b9e9f" }
   ],
   // Caches get_company_settings reads per company (tenantKey(ctx, "settings")),
   // cleared on every update_company_settings write. Created with
   // `wrangler kv namespace create learn-mcp-step-21-settings`.
-  "kv_namespaces": [{ "binding": "SETTINGS_CACHE", "id": "REPLACE_WITH_STEP21_SETTINGS_KV_ID" }],
+  "kv_namespaces": [{ "binding": "SETTINGS_CACHE", "id": "c74f11a7f67243e290e244d13710e388" }],
   // Bulk stock-count imports (src/imports.ts,
   // bulk_import_stock_count/queue()): the tool is the producer, this
   // same Worker's queue() handler is the consumer. max_retries +
