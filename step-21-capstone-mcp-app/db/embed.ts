@@ -1,6 +1,6 @@
-// Loads this step's two demo companies' sales policies, one passage per
-// line, embedded with the real bge-m3 model. Run once from your own
-// machine:
+// Loads this step's two demo companies' supplier terms, one passage
+// per line, embedded with the real bge-m3 model. Run once from your
+// own machine:
 //
 //   npm run embed
 //
@@ -27,14 +27,13 @@ if (!databaseUrl || !accountId || !apiToken) {
   process.exit(1);
 }
 
-// Two fixed demo companies, not real signed-in accounts - the same
-// pattern as sales.ts's DEMO_ORG_ID, so the eval question set
-// (evals/retrieval.json) has a stable company and document/line to
-// check against. A real company's own policies go through
-// add_policy_document instead, interactively.
+// Two fixed demo companies, not real signed-in accounts - a stable
+// company and document/line to check the eval question set
+// (evals/retrieval.json) against. A real company's own terms go
+// through add_supplier_term_document instead, interactively.
 const COMPANIES: Array<{ orgId: string; documentName: string; file: string }> = [
-  { orgId: "demo-company", documentName: "Sales Policy", file: "demo-company.txt" },
-  { orgId: "demo-company-b", documentName: "Sales Policy", file: "demo-company-b.txt" },
+  { orgId: "demo-company", documentName: "Supplier Terms", file: "demo-company.txt" },
+  { orgId: "demo-company-b", documentName: "Supplier Terms", file: "demo-company-b.txt" },
 ];
 
 async function loadDocument(client: Client, orgId: string, documentName: string, lines: string[]) {
@@ -45,23 +44,23 @@ async function loadDocument(client: Client, orgId: string, documentName: string,
   await client.query("begin");
   try {
     const existing = await client.query<{ document_id: string; version: number }>(
-      "select document_id, version from policy_documents where org_id = $1 and name = $2",
+      "select document_id, version from supplier_term_documents where org_id = $1 and name = $2",
       [orgId, documentName],
     );
     let documentId: string;
     if (existing.rows[0]) {
       documentId = existing.rows[0].document_id;
-      await client.query("delete from policy_passages where org_id = $1 and document_id = $2", [
+      await client.query("delete from supplier_term_passages where org_id = $1 and document_id = $2", [
         orgId,
         documentId,
       ]);
-      await client.query("update policy_documents set version = version + 1 where org_id = $1 and document_id = $2", [
+      await client.query("update supplier_term_documents set version = version + 1 where org_id = $1 and document_id = $2", [
         orgId,
         documentId,
       ]);
     } else {
       const inserted = await client.query<{ document_id: string }>(
-        "insert into policy_documents (org_id, name) values ($1, $2) returning document_id",
+        "insert into supplier_term_documents (org_id, name) values ($1, $2) returning document_id",
         [orgId, documentName],
       );
       documentId = inserted.rows[0]!.document_id;
@@ -71,7 +70,7 @@ async function loadDocument(client: Client, orgId: string, documentName: string,
       const line = lines[i]!;
       const embedding = await embedWithWorkersAi(accountId!, apiToken!, line);
       await client.query(
-        "insert into policy_passages (org_id, document_id, line, content, embedding) values ($1, $2, $3, $4, $5)",
+        "insert into supplier_term_passages (org_id, document_id, line, content, embedding) values ($1, $2, $3, $4, $5)",
         [orgId, documentId, i + 1, line, `[${embedding.join(",")}]`],
       );
     }
@@ -83,14 +82,13 @@ async function loadDocument(client: Client, orgId: string, documentName: string,
 }
 
 // find_products searches these, not the product name - demo-company-b
-// has no products of its own (it exists only to compare sales
-// policies), so there's nothing to embed for it here.
+// has no products of its own (it exists only to compare supplier
+// terms), so there's nothing to embed for it here.
 const DEMO_COMPANY_ORG_ID = "demo-company";
 const PRODUCT_DESCRIPTIONS: Record<string, string> = {
-  "Desk Lamp": "An adjustable LED desk lamp with three brightness settings, good for reading and video calls.",
-  "Notebook Pack": "A pack of five lined notebooks for note-taking and journaling.",
-  "Standing Desk": "A height-adjustable standing desk that converts between sitting and standing positions.",
-  "USB Cable": "A USB-C charging and data cable for laptops and phones.",
+  "Lug nuts (box of 20)": "Standard lug nuts for passenger vehicle wheels.",
+  "Pipe sealant tape": "PTFE thread seal tape for patching a leaky pipe joint.",
+  "USB-C charging cable": "A cable for charging a phone or small device.",
 };
 
 async function embedProductDescriptions(client: Client) {

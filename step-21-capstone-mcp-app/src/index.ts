@@ -202,6 +202,99 @@ function createServer(): McpServer {
     },
   );
 
+  server.registerTool(
+    "invite_member",
+    {
+      description:
+        "Add an existing user to your company by email, with a role of 'admin' or 'member'. Admins " +
+        "only. The person must already have signed in to this server at least once (so they have an " +
+        "account) - this doesn't create a new account for them, and it doesn't send an email.",
+      inputSchema: {
+        email: z.email().describe("The exact email address they signed in with."),
+        role: z.enum(["admin", "member"]).describe("The role to give them in your company."),
+      },
+      outputSchema: z.object({ userId: z.string(), email: z.string(), role: z.string() }),
+    },
+    async ({ email, role }) => {
+      const ctx = getTenantContext();
+      const rateLimited = await enforceRateLimit(ctx);
+      if (rateLimited) return rateLimited;
+      if (ctx.role !== "admin") {
+        return { content: [{ type: "text", text: "You must be an admin of this company to invite a member." }], isError: true };
+      }
+      const user = await env.DB.prepare("select id from user where email = ?")
+        .bind(email)
+        .first<{ id: string }>();
+      if (!user) {
+        return {
+          content: [{ type: "text", text: `No account found for ${email}. They need to sign in to this server once before you can add them.` }],
+          isError: true,
+        };
+      }
+      try {
+        // addMember is the one organization-plugin endpoint that doesn't
+        // require a Better Auth session - this server authenticates MCP
+        // requests with an OAuth bearer token, never a session cookie.
+        await getAuth().api.addMember({ body: { userId: user.id, role, organizationId: ctx.orgId } });
+      } catch (error) {
+        return { content: [{ type: "text", text: error instanceof Error ? error.message : "Could not add that member." }], isError: true };
+      }
+      return {
+        content: [{ type: "text", text: `Added ${email} to your company as ${role}.` }],
+        structuredContent: { userId: user.id, email, role },
+      };
+    },
+  );
+
+  server.registerTool(
+    "remove_member",
+    {
+      description:
+        "Remove a member from your company by email. Admins only, and you can't remove yourself. " +
+        "They lose access on their very next call - membership is re-checked against the database on " +
+        "every request, never cached. Asks for confirmation first, since this can't be undone.",
+      inputSchema: { email: z.email().describe("The exact email address of the member to remove.") },
+      outputSchema: z.object({ removed: z.boolean() }),
+    },
+    async ({ email }, mcpCtx) => {
+      const ctx = getTenantContext();
+      const rateLimited = await enforceRateLimit(ctx);
+      if (rateLimited) return rateLimited;
+      if (ctx.role !== "admin") {
+        return { content: [{ type: "text", text: "You must be an admin of this company to remove a member." }], isError: true };
+      }
+      const target = await env.DB.prepare(
+        "select member.userId as userId, member.role as role from member " +
+          "join user on user.id = member.userId where user.email = ? and member.organizationId = ?",
+      )
+        .bind(email, ctx.orgId)
+        .first<{ userId: string; role: string }>();
+      if (!target) {
+        return { content: [{ type: "text", text: `${email} is not a member of your company.` }], isError: true };
+      }
+      if (target.userId === ctx.userId) {
+        return { content: [{ type: "text", text: "You can't remove yourself. Have another admin do it." }], isError: true };
+      }
+      // Destructive and not easily undone - confirmed through the
+      // step-16 multi-round-trip pattern, sealed to this exact company,
+      // user, tool name and email.
+      const needsConfirmation = await requireConfirmation(
+        mcpCtx,
+        "remove_member",
+        { email },
+        `Remove ${email} from your company? They will lose access on their very next call. Reply with confirmed: true to proceed.`,
+      );
+      if (needsConfirmation) return needsConfirmation;
+      await env.DB.prepare("delete from member where userId = ? and organizationId = ?")
+        .bind(target.userId, ctx.orgId)
+        .run();
+      return {
+        content: [{ type: "text", text: `Removed ${email} from your company.` }],
+        structuredContent: { removed: true },
+      };
+    },
+  );
+
   // ---- Core: products, stock levels, suppliers ----
 
   registerAppTool(

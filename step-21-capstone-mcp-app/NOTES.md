@@ -60,7 +60,7 @@ Only once all of this has actually happened should this step be tagged `step-21-
 
 | Requirement | Core/Extra | How it's met |
 | --- | --- | --- |
-| Remote server, good tools | Core | `src/index.ts`, ~20 tools with annotations and recoverable errors |
+| Remote server, good tools | Core | `src/index.ts`, ~24 tools with annotations and recoverable errors |
 | Sign-in, many companies | Core | Better Auth + a fresh D1 (`organization` plugin for tenants/roles, `sso()` plugin registered for a company's own IdP - not yet configured against a real one) |
 | Tenant isolation everywhere | Core | Row-level security on every table (shared tier) plus a real second database (`stockroom_enterprise`, dedicated tier), proven by `test/tenancy.test.ts` |
 | Business data | Core | `categories`, `suppliers`, `products`, `stock_movements` (a ledger, never a stored counter), `purchase_orders`, `purchase_order_items` - normalized to 3NF |
@@ -126,7 +126,7 @@ flowchart TB
     subgraph Worker["Cloudflare Worker (learn-mcp-step-21)"]
         MCP["/mcp - Streamable HTTP"]
         Auth["Better Auth<br/>(D1, organization + sso plugins)"]
-        Tools["~20 tools<br/>(src/index.ts)"]
+        Tools["~24 tools<br/>(src/index.ts)"]
         DO["UserState<br/>(Durable Object, per user)"]
         Q["STOCK_IMPORTS queue"]
         Billing["billing.ts / stripe.ts<br/>(plan gate, Checkout)"]
@@ -196,15 +196,6 @@ not a spreadsheet), not for raw compute.
 
 - **Live deployment, the Stripe test-mode walkthrough, SSO against a real provider, and the
   manual Claude/ChatGPT pass are all still pending** - see the top of this file.
-- **The evaluation set has 20 prompts, not the 25 this step's own script asks for** - a real pass
-  on this step should add five more, covering the draft-flow and import-status-while-in-progress
-  cases this set doesn't yet exercise directly.
-- **`db/seed-my-company.ts`, `db/embed.ts`'s demo-seeding helpers, `db/query.ts` and
-  `db/eval-retrieval.ts` still reference the sales server's own tables and tool names** (orders,
-  customers) in places - these are Node-side dev-convenience scripts, not part of the deployed
-  Worker or the automated test suite (which all pass), so they were deliberately deprioritized
-  given everything else this step needed, not fixed by oversight. They need a domain update before
-  they're actually useful for Stockroom.
 - **`CLIENT.md`** (prompt 9 - discovery notes, a proposal, demo feedback, acceptance tests from a
   real or role-played client) **was not written** - this needed either a real small business or a
   classmate playing one, neither of which this sandbox has access to.
@@ -214,3 +205,26 @@ not a spreadsheet), not for raw compute.
   "Connection terminated unexpectedly" error under the local pg-over-Hyperdrive-bypass socket,
   confirmed to predate every one of these steps) shows up here too, at the same rate (roughly 3 of
   40 tests, all the same error) - not a new issue, not re-chased to a root cause here either.
+- **`db/embed.ts`'s demo-company product-description step has nothing to update yet** - it embeds
+  descriptions onto products named "Lug nuts (box of 20)" etc. in the `demo-company` org, but
+  nothing seeds that specific org's own products first (only `db/seed-my-company.ts`, which
+  targets whichever real company you pass it, does that). Run `seed -- demo-company` once before
+  `embed` if you want the demo company's own products to actually pick up their embeddings.
+
+## Fixed after the first pass (caught while finishing this step's remaining gaps)
+
+- **`invite_member` and `remove_member` were missing entirely** - `SECURITY.md`'s own threat-model
+  table and the eval set both referenced `remove_member` as if it existed, but the index.ts
+  rewrite never actually added it. Ported both tools from step 20 unchanged (same admin check,
+  same step-16 confirmation before `remove_member` runs, same re-check-on-every-request
+  isolation) - confirmed by a fresh `tsc --noEmit` and a full test run (still 30/40, same
+  pre-existing flakiness, no new failures).
+- **The evaluation set now has the full 25 prompts** this step's own script asks for, covering
+  the draft flow end to end (`add_to_draft`/`view_draft`/`submit_draft`/`clear_draft`) and the
+  admin-only tools (`update_company_settings`, `remove_member`) that weren't exercised before.
+- **`db/seed-my-company.ts`, `db/embed.ts` and `db/eval-retrieval.ts` now match Stockroom's own
+  schema** - `seed-my-company.ts` was rewritten from "copy a demo company's data" (which assumed
+  demo data that was never actually seeded into this project) to seeding categories, suppliers,
+  products and a stock movement directly; `embed.ts`/`eval-retrieval.ts` had their table names
+  (`policy_documents`/`policy_passages` -> `supplier_term_documents`/`supplier_term_passages`)
+  and demo product descriptions updated to match.

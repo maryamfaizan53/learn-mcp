@@ -44,7 +44,7 @@ async function topThree(
   const vector = `[${questionEmbedding.join(",")}]`;
   const result = await client.query<{ line: number; similarity: string }>(
     `select pp.line, 1 - (pp.embedding <=> $2::vector) as similarity
-     from policy_passages pp
+     from supplier_term_passages pp
      where pp.org_id = $1
      order by pp.embedding <=> $2::vector
      limit 3`,

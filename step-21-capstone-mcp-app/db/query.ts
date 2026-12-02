@@ -3,7 +3,7 @@
 // against your Neon branch. Reuses the same driver and .dev.vars as
 // migrate.ts. Never imported by the Worker - this is a local dev tool only.
 //
-// Usage: npm run query "select * from staging.flat_sales limit 5"
+// Usage: npm run query "select * from products limit 5"
 import { existsSync } from "node:fs";
 import { Client } from "pg";
 

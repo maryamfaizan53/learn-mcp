@@ -18,5 +18,10 @@
   { "id": 17, "prompt": "Add Acme Supply Co's new return policy document: returns within 14 days, full refund.", "expectedTool": "add_supplier_term_document", "expectedWidget": null },
   { "id": 18, "prompt": "Start building an order - supplier is Northbridge Distributors.", "expectedTool": "add_to_draft", "expectedWidget": null },
   { "id": 19, "prompt": "What's in my draft order so far?", "expectedTool": "view_draft", "expectedWidget": null },
-  { "id": 20, "prompt": "What's a good recipe for banana bread?", "expectedTool": null, "expectedWidget": null }
+  { "id": 20, "prompt": "What's a good recipe for banana bread?", "expectedTool": null, "expectedWidget": null },
+  { "id": 21, "prompt": "I'm done with this order, go ahead and submit it.", "expectedTool": "submit_draft", "expectedWidget": null },
+  { "id": 22, "prompt": "Actually, scrap that draft order I was building.", "expectedTool": "clear_draft", "expectedWidget": null },
+  { "id": 23, "prompt": "Change our fiscal year to start in April instead.", "expectedTool": "update_company_settings", "expectedWidget": null },
+  { "id": 24, "prompt": "Remove Jordan from our team, they left the company.", "expectedTool": "remove_member", "expectedWidget": null },
+  { "id": 25, "prompt": "We're almost out of lug nuts - do we have anything in stock that could work instead?", "expectedTool": "find_products", "expectedWidget": null }
 ]
