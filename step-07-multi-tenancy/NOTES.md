@@ -116,5 +116,11 @@ this step's code. Run for real once deployed.
 
 - Per-company SSO (step 7's prompt 6, explicitly optional) - not
   attempted, given this step's deadline.
-- Deployment and cross-client testing (Claude and ChatGPT, two companies)
-  - pending the real Hyperdrive/KV ids above.
+- Deployment and cross-client testing (Claude and ChatGPT, two companies).
+  The real D1, Hyperdrive and KV ids are now in `wrangler.jsonc`, but as of
+  2026-12-02 this step's database is gone: there is no `step-07` branch in
+  the Neon project any more, and step 12 deleted this step's two Hyperdrive
+  configs to stay under Cloudflare's 10-config cap. Before submitting, recreate
+  the `step-07` branch (from `step-05`), run `npm run migrate` and `npm run seed`
+  against it, recreate both Hyperdrive configs, put the new ids in
+  `wrangler.jsonc` and redeploy, the same way step 06 was brought back.

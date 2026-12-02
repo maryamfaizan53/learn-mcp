@@ -27,12 +27,13 @@ function ctxFor(orgId: string, userId: string): TenantContext {
 // favor of getTenantContext(), so the rest of this shape is never read.
 // Declares full elicitation support by default (every test below exercises
 // a client that CAN do interactive confirmation, unless it explicitly opts
-// out via `elicitation: undefined`) - a real client almost always can, and
+// out via `elicitation: null` - passing `undefined` would silently fall back to
+// the `{}` default and declare support after all) - a real client almost always can, and
 // the no-capability fallback has its own dedicated describe block.
 function fakeServerContext(
   inputResponses: Record<string, unknown> | undefined,
   state: unknown,
-  elicitation: { url?: boolean } | undefined = {},
+  elicitation: { url?: boolean } | null = {},
 ): ServerContext {
   return {
     mcpReq: {
@@ -57,7 +58,7 @@ function mcpReqWith(state: unknown, inputResponses: Record<string, unknown>) {
 }
 
 function mcpReqWithoutElicitation() {
-  return fakeServerContext(undefined, undefined, undefined) as Parameters<typeof requireConfirmation>[0];
+  return fakeServerContext(undefined, undefined, null) as Parameters<typeof requireConfirmation>[0];
 }
 
 describe("remove_member confirmation: sealed requestState", () => {
@@ -149,12 +150,24 @@ describe("remove_member confirmation: plain two-call fallback (no elicitation)",
   it("confirmed: true on the call itself proceeds immediately, without minting a requestState", async () => {
     await tenantStorage.run(ctxFor("company-a", "admin-1"), async () => {
       const result = await requireConfirmation(
-        mcpReqWithoutState(),
+        mcpReqWithoutElicitation(),
         "remove_member",
         { email: "a@example.com", confirmed: true },
         "Remove a?",
       );
       expect(result).toBeNull(); // null means "proceed", same as an accepted elicitation
+    });
+  });
+
+  // The fallback must not become a bypass: a client that CAN show an
+  // interactive prompt still gets one, even if the model sets
+  // confirmed: true itself on the very first call.
+  it("confirmed: true is ignored when the client supports elicitation - the human is still asked", async () => {
+    await tenantStorage.run(ctxFor("company-a", "admin-1"), async () => {
+      const result = expectInputRequired(
+        await requireConfirmation(mcpReqWithoutState(), "remove_member", { email: "a@example.com", confirmed: true }, "Remove a?"),
+      );
+      expect(result.resultType).toBe("input_required");
     });
   });
 

@@ -287,3 +287,19 @@ instead of trying to open it interactively. Verified with `npx tsc --noEmit` and
   products and a stock movement directly; `embed.ts`/`eval-retrieval.ts` had their table names
   (`policy_documents`/`policy_passages` -> `supplier_term_documents`/`supplier_term_passages`)
   and demo product descriptions updated to match.
+
+## Fixed after tagging (2026-12-02)
+
+- **Confirmation can't be skipped by the model.** `src/confirm.ts` now honors `"confirmed": true` only
+  for a client that can't show an elicitation prompt. Before, a client that *could* show one (Claude)
+  could have had the model set the flag on the first call and skip the human entirely.
+- **A broken test was fixed.** `test/confirm.test.ts`'s "no elicitation" fake passed `undefined`, which
+  JavaScript replaced with the `{}` default, so it declared elicitation support after all. The
+  regression test for the live fallback bug was failing silently. It now passes `null`, plus one new test.
+  All 10 confirmation tests pass.
+
+The original `step-21-done` tag predates these fixes. Redeploy, then tag `step-21-done-v2`.
+- **Tenant isolation checked against the real `learn-mcp-step-21-stockroom` Neon project** as the Worker's
+  own `learn_mcp_connector` role (no `BYPASSRLS`). All 11 tenant tables have row-level security forced. With no
+  tenant set the role sees 0 products. As a different company it sees 0 products, suppliers, purchase orders or
+  supplier-term passages. As the owning company it sees its own 3 products.

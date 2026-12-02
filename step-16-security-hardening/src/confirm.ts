@@ -118,18 +118,23 @@ export async function requireConfirmation(
     return null;
   }
 
+  const canElicit = clientSupportsElicitation(mcpCtx, "form");
+
   // AGENTS.md's "plain two-call fallback for clients without
   // elicitation": a caller that passes confirmed: true explicitly, as a
   // normal tool argument on a second, otherwise-identical call, is
   // treated as confirmed without ever attempting elicitation. This is a
   // weaker guarantee than the sealed requestState path above (no HMAC
-  // binding to company/user/tool/args/expiry) - acceptable here because
-  // it only runs for a client that structurally cannot do better.
-  if (args.confirmed === true) {
+  // binding to company/user/tool/args/expiry) - acceptable ONLY for a
+  // client that structurally cannot do better. A client that declares
+  // elicitation support never gets this shortcut: otherwise the model
+  // could set confirmed: true on the very first call and skip the human
+  // prompt entirely, which is exactly what confirmation exists to stop.
+  if (args.confirmed === true && !canElicit) {
     return null;
   }
 
-  if (!clientSupportsElicitation(mcpCtx, "form")) {
+  if (!canElicit) {
     // Confirmed live: a client that doesn't declare the elicitation
     // capability made inputRequired.elicit() produce a hard
     // MissingRequiredClientCapabilityError (checked downstream in the

@@ -127,8 +127,25 @@ above. Since then, for real:
   step, not per-step.
 - **The automated Claude API run**, blocked on a funded Anthropic API key, per above.
 - **CI secrets**, as above — not added to the fork's GitHub settings in this session.
-- **Integration/isolation test additions** beyond what step 7-16 already built: the step's own
-  plan (prompt 2/3) asks for a fresh pass listing exactly what's tested vs. not across every tool,
-  resource, widget, Durable Object, queue consumer, workflow, task and event — not yet written up
-  as its own deliverable (the coverage exists piecemeal across `test/*.test.ts` from earlier
-  steps, but no single document says so).
+- ~~Integration/isolation coverage write-up~~ **Done**: `TEST-COVERAGE.md` maps every tool, resource,
+  widget, Durable Object, queue consumer, workflow, task and event to the test (or live check) behind
+  it, and lists what's still untested.
+
+## Fixed after tagging (2026-12-02)
+
+- **Confirmation can't be skipped by the model.** `src/confirm.ts` now honors `"confirmed": true` only
+  for a client that can't show an elicitation prompt. Before, a client that *could* show one (Claude)
+  could have had the model set the flag on the first call and skip the human entirely.
+- **A broken test was fixed.** `test/confirm.test.ts`'s "no elicitation" fake passed `undefined`, which
+  JavaScript replaced with the `{}` default, so it declared elicitation support after all. The
+  regression test for the live fallback bug was failing silently. It now passes `null`, plus one new test.
+  All 10 confirmation tests pass.
+- **`bulk_import_orders` and `add_policy_document` now ask for confirmation** the same sealed way as
+  `remove_member` (bound to company, user, tool and a hash of the exact CSV or document text). These were
+  step 16's two open gaps. `add_policy_document` is now annotated `destructiveHint: true`.
+- **Tenant isolation checked against this step's real Neon branch** as the Worker's own
+  `learn_mcp_connector` role. Row-level security is forced on every tenant table. With no tenant set the role
+  sees 0 orders. As `demo-company` it sees its own 36 and 0 rows of the other company's orders, customers or
+  policy passages.
+
+The original `step-17-done` tag predates these fixes. Redeploy, then tag `step-17-done-v2`.

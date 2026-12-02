@@ -121,10 +121,12 @@ mechanism ("the stateless `input_required` pattern with a `requestState` sealed 
 to company, user, tool, arguments and an expiry"), and it turns out to be something the SDK
 actually gives you, not something to hand-roll from scratch.
 
-**No two-call fallback is implemented.** `inputRequired()`'s `elicit()` builder is form-mode
-elicitation; a client with no elicitation support gets back an `input_required` result it doesn't
-know how to resume, which is a real gap against the step's own checklist item ("the two-call
-fallback"), left open and tracked in `NOTES.md` rather than silently claimed as done.
+**Two-call fallback: implemented after tagging.** A client that doesn't declare elicitation
+support gets a plain text result asking it to repeat the exact call with `"confirmed": true` (never an
+`input_required` it can't resume). That flag is honored *only* for such a client - a client that can
+show a prompt is always asked, so a model can't skip the human by setting the flag itself. This
+weaker path has no HMAC binding, which is acceptable only because the client structurally can't do
+better.
 
 **Other destructive tools, considered and left as-is:**
 - `clear_draft` is `destructiveHint: true` but only discards the *caller's own*, not-yet-submitted
@@ -132,9 +134,8 @@ fallback"), left open and tracked in `NOTES.md` rather than silently claimed as 
   again. Adding a confirmation round-trip here would be friction with no real consequence behind
   it, so it was left unconfirmed; this is a judgment call, not an oversight.
 - `bulk_import_orders` and `add_policy_document` (which replaces the stored policy document
-  outright) are both named in this step's own build prompt as candidates. Neither got a
-  confirmation step in this pass — tracked as an open gap in `NOTES.md`, not fixed here, under the
-  same time pressure that shaped the rest of this step.
+  outright) are both named in this step's own build prompt as candidates. Both now go through the
+  same sealed confirmation as `remove_member`, bound to a hash of the exact CSV or document text.
 
 **Test.** `test/confirm.test.ts`:
 - a `remove_member` call with no prior confirmation returns `input_required`, not a deletion;
@@ -211,9 +212,7 @@ that sandbox.
 
 ## Honest gaps
 
-- No two-call (non-elicitation) fallback for `remove_member`'s confirmation. A client without
-  elicitation support simply can't complete the removal through this tool today.
-- `bulk_import_orders` and `add_policy_document` remain unconfirmed despite being irreversible/
-  replacing actions, per the open question above.
+- `learn_mcp_connector` still has write grants on `tenants` and `schema_migrations`, which the
+  Worker never writes - see `NOTES.md` for the one-line revoke.
 - ChatGPT (developer mode) testing for this step, like every step since the policy was set, is
   deferred to a single batch pass across all steps at the end of the course — see `NOTES.md`.

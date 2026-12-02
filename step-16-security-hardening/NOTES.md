@@ -55,17 +55,45 @@ the right way); only the test's fake `inputResponses` needed the real shape.
   arguments, with a 300-second expiry — all enforced by the SDK's own verify hook before
   `remove_member`'s handler, or `requireConfirmation`'s own payload check, ever runs.
 
-## Honest gaps (see `SECURITY.md` for the full reasoning)
+## Gaps closed after tagging (fixed on 2026-12-02, see `SECURITY.md`)
 
-- **No two-call fallback for clients without elicitation support.** `remove_member` can't be
-  confirmed at all from such a client today. This is a real, acknowledged gap against the step's
-  own checklist, not fixed in this pass.
-- **`bulk_import_orders` and `add_policy_document`** — both named in this step's build prompt as
-  destructive/irreversible candidates — were not given the same confirmation treatment. Tracked
-  as open, not done.
-- **`clear_draft`** was deliberately left unconfirmed despite `destructiveHint: true`: it only
+- **Two-call fallback for clients without elicitation: done.** `requireConfirmation` checks the
+  client's declared capabilities first; a client without elicitation gets a plain message asking it
+  to repeat the call with `"confirmed": true`. Tightened so `confirmed: true` is only honored for a
+  client that *can't* show a prompt - a client that can (Claude) is always asked, so the model can't
+  approve its own destructive call by setting the flag on the first try.
+- **`bulk_import_orders` and `add_policy_document` are now confirmed** the same sealed way as
+  `remove_member` (bound to company, user, tool and a hash of the exact CSV / document text, 5-minute
+  expiry). The CSV is parsed first, so a malformed import fails before anyone is asked to approve it.
+  `add_policy_document` is also annotated `destructiveHint: true`, since it replaces a document.
+- **A test that never tested anything was fixed.** `test/confirm.test.ts`'s "no elicitation" fake
+  passed `undefined` for the capability, which JavaScript swaps for the `{}` default - so it declared
+  elicitation support after all, and the regression test for the live fallback bug was failing
+  silently. It now passes `null`, and a new test checks `confirmed: true` is ignored for a client
+  that can elicit. All 10 confirmation tests pass.
+- **`clear_draft`** is still deliberately unconfirmed despite `destructiveHint: true`: it only
   discards the *caller's own*, not-yet-submitted draft, which is low-stakes and trivially
   rebuildable. A judgment call, documented rather than silently skipped.
+
+## Tenant isolation checked against the real Neon branch
+
+The database-backed tests can't run from the sandbox (raw Postgres TCP is blocked), so the same check
+was run over Neon's SQL API instead, logged in as the Worker's own `learn_mcp_connector` role on the
+`step-16` branch: every tenant table has row-level security enabled **and forced**, the role has no
+`BYPASSRLS`, with no `app.tenant_id` set it sees 0 orders, and as `demo-company` it sees its own 36
+orders and **0** rows of the other company's orders, customers, products or policy passages - even
+when filtering for that company's `org_id` explicitly. The same check passed on the `step-14`,
+`step-15`, `step-17`, `step-18`, `step-19` and `step-20` branches.
+
+One least-privilege gap found, not yet changed: `learn_mcp_connector` has INSERT/UPDATE/DELETE on
+`tenants` (no RLS) and `schema_migrations`, though the Worker only ever *reads* `tenants`
+(`src/tenant.ts`). It can't leak another company's data, but tightening it is one statement per
+branch, run as the owner:
+
+```sql
+revoke insert, update, delete on tenants, schema_migrations from learn_mcp_connector;
+revoke select on schema_migrations from learn_mcp_connector;
+```
 
 ## Test results
 
@@ -131,4 +159,5 @@ this session. If you want to close that gap, invite a second account you control
 
 ## Tagging
 
-Not yet tagged `step-16-done` as of this note — tag and push once you're satisfied with the above.
+Tagged `step-16-done` (the original submission). The fixes above came after that tag, so they're
+submitted as `step-16-done-v2` once redeployed.

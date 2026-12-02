@@ -165,3 +165,22 @@ before, regardless of how much of the code below is finished and verified locall
   part of the pending manual pass too.
 - The same 9-test local-socket flakiness documented in every change above has never been chased
   to a root cause; it's been proven to predate this step, not fixed.
+
+## Fixed after tagging (2026-12-02)
+
+- **Confirmation can't be skipped by the model.** `src/confirm.ts` now honors `"confirmed": true` only
+  for a client that can't show an elicitation prompt. Before, a client that *could* show one (Claude)
+  could have had the model set the flag on the first call and skip the human entirely.
+- **A broken test was fixed.** `test/confirm.test.ts`'s "no elicitation" fake passed `undefined`, which
+  JavaScript replaced with the `{}` default, so it declared elicitation support after all. The
+  regression test for the live fallback bug was failing silently. It now passes `null`, plus one new test.
+  All 10 confirmation tests pass.
+- **`bulk_import_orders` and `add_policy_document` now ask for confirmation** the same sealed way as
+  `remove_member` (bound to company, user, tool and a hash of the exact CSV or document text). These were
+  step 16's two open gaps. `add_policy_document` is now annotated `destructiveHint: true`.
+- **Tenant isolation checked against this step's real Neon branch** as the Worker's own
+  `learn_mcp_connector` role. Row-level security is forced on every tenant table. With no tenant set the role
+  sees 0 orders. As `demo-company` it sees its own 36 and 0 rows of the other company's orders, customers or
+  policy passages.
+
+The original `step-19-done` tag predates these fixes. Redeploy, then tag `step-19-done-v2`.

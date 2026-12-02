@@ -919,10 +919,17 @@ function createServer(): McpServer {
         "customer and product names free of commas.",
       inputSchema: {
         csv: z.string().min(1).describe("CSV text, header included. See the tool description for the exact header."),
+        confirmed: z
+          .boolean()
+          .optional()
+          .describe(
+            "Only set this on a second call, after being asked to confirm - needed only for a client " +
+              "that can't show an interactive confirmation prompt.",
+          ),
       },
       outputSchema: z.object({ importId: z.string(), totalRows: z.number() }),
     },
-    async ({ csv }) => {
+    async ({ csv, confirmed }, mcpCtx) => {
       const ctx = getTenantContext();
       const rateLimited = await enforceRateLimit(ctx);
       if (rateLimited) return rateLimited;
@@ -935,6 +942,17 @@ function createServer(): McpServer {
         }
         throw error;
       }
+      // Many real orders at once, with no bulk undo - confirmed the same
+      // sealed way as remove_member (src/confirm.ts), bound to this exact
+      // CSV. Parsed first, so a malformed CSV fails fast without ever
+      // asking the user to approve something that can't run.
+      const needsConfirmation = await requireConfirmation(
+        mcpCtx,
+        "bulk_import_orders",
+        { csv, confirmed },
+        `Import ${rows.length} order${rows.length === 1 ? "" : "s"} into your company? They can't be removed in bulk afterwards.`,
+      );
+      if (needsConfirmation) return needsConfirmation;
 
       const importId = await forTenant(ctx, (client) => recordImport(client, ctx.orgId, ctx.userId, rows.length));
 
@@ -1325,10 +1343,18 @@ function createServer(): McpServer {
       inputSchema: {
         name: z.string().min(1).describe("The document's name, e.g. 'Sales Policy'. Replaces a document with this exact name."),
         content: z.string().min(1).describe("The document's text, one rule per line."),
+        confirmed: z
+          .boolean()
+          .optional()
+          .describe(
+            "Only set this on a second call, after being asked to confirm - needed only for a client " +
+              "that can't show an interactive confirmation prompt.",
+          ),
       },
       outputSchema: z.object({ documentId: z.string(), name: z.string(), version: z.number(), passageCount: z.number() }),
+      annotations: { destructiveHint: true },
     },
-    async ({ name, content }) => {
+    async ({ name, content, confirmed }, mcpCtx) => {
       const ctx = getTenantContext();
       const rateLimited = await enforceRateLimit(ctx);
       if (rateLimited) return rateLimited;
@@ -1339,6 +1365,17 @@ function createServer(): McpServer {
         };
       }
       const lines = splitIntoPassages(content);
+      // Replaces any document with the same name, and search_sales_policy
+      // answers from it straight away - confirmed the same sealed way as
+      // remove_member (src/confirm.ts), bound to this exact name and text.
+      const needsConfirmation = await requireConfirmation(
+        mcpCtx,
+        "add_policy_document",
+        { name, content, confirmed },
+        `Save "${name}" (${lines.length} line${lines.length === 1 ? "" : "s"}) as your company's policy document? ` +
+          `Any existing document with this name is replaced.`,
+      );
+      if (needsConfirmation) return needsConfirmation;
       try {
         const embedder = getEmbedder();
         const result = await forTenant(ctx, (client) =>
