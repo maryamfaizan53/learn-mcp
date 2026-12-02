@@ -251,6 +251,23 @@ not a spreadsheet), not for raw compute.
   targets whichever real company you pass it, does that). Run `seed -- demo-company` once before
   `embed` if you want the demo company's own products to actually pick up their embeddings.
 
+## Fixed after the eval pass: elicitation capability fallback was never actually wired up
+
+A real client without the MCP elicitation capability hit a hard crash on both `approve_purchase_order`
+and `upgrade_plan`: `MissingRequiredClientCapabilityError` ("the request's client capabilities do not
+declare the required capability"), instead of degrading gracefully. AGENTS.md requires "a plain
+two-call fallback for clients without elicitation" for exactly this case - the tool's own message text
+("Reply with confirmed: true to proceed") already assumed this existed, but `confirm.ts` only ever
+attempted elicitation and let the SDK's error propagate uncaught. This bug was inherited unchanged
+from step 16 onward (confirmed identical in steps 16-19 too, and fixed in all of them).
+
+Fixed in `src/confirm.ts`: an explicit `confirmed: true` argument on a second, otherwise-identical
+tool call now proceeds immediately, without attempting elicitation at all; a thrown
+`MissingRequiredClientCapabilityError` falls back to a plain text result asking for that second call.
+`upgrade_plan` falls back the same way by handing back the real Stripe Checkout URL as plain text
+instead of trying to open it interactively. Verified with `npx tsc --noEmit` and two new tests in
+`test/confirm.test.ts` covering both the explicit-confirm and still-needs-confirmation paths.
+
 ## Fixed after the first pass (caught while finishing this step's remaining gaps)
 
 - **`invite_member` and `remove_member` were missing entirely** - `SECURITY.md`'s own threat-model
