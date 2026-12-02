@@ -53,8 +53,8 @@
   // the account's Hyperdrive slots stay tight.
   "vars": {
     "MCP_BASE_URL": "https://learn-mcp-step-21.maryamfaizan-mcp.workers.dev",
-    "STRIPE_PRICE_PRO": "REPLACE_WITH_YOUR_STRIPE_TEST_MODE_PRO_PRICE_ID",
-    "STRIPE_PRICE_TEAM": "REPLACE_WITH_YOUR_STRIPE_TEST_MODE_TEAM_PRICE_ID"
+    "STRIPE_PRICE_PRO": "price_1UiDb6Ka78lF9bV5N4wajDjm",
+    "STRIPE_PRICE_TEAM": "price_1UiDb7Ka78lF9bV5lRjEhQwZ"
   },
   // Hyperdrive pools and speeds up the connection to Neon from Workers.
   // HYPERDRIVE is the SHARED-tier binding: every company on the shared
