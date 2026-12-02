@@ -51,6 +51,8 @@ zero, so the price reflects the product (the right screen appearing when asked),
 
 ## Demo notes
 
+Demo video (2:37): https://youtu.be/6_nD7FbAdeM
+
 Walked through the five-step demo script in NOTES.md against the live deployed server
 (`https://learn-mcp-step-21.maryamfaizan-mcp.workers.dev`), in both Claude and ChatGPT:
 show low-stock products, place an order, check a supplier's return policy, see the stockroom

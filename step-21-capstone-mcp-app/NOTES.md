@@ -219,6 +219,8 @@ scale) mean the actual infrastructure cost per customer is close to zero at the 
 small business generates - the price is for the product (the right screen showing up when asked,
 not a spreadsheet), not for raw compute.
 
+**Demo video (2:37):** https://youtu.be/6_nD7FbAdeM - walks through the script below against the live server (low stock, order, supplier terms, dashboard, approve a purchase order, plan upgrade through Stripe Checkout).
+
 ## Three-minute demo script
 
 1. (30s) "Show me products running low on stock" - `list_products` with `lowStockOnly`, a table
