@@ -1,11 +1,11 @@
 import { env } from "cloudflare:workers";
 import {
   acceptedContent,
+  CLIENT_CAPABILITIES_META_KEY,
   createRequestStateCodec,
   inputRequired,
-  MissingRequiredClientCapabilityError,
-  type RequestStateCodec,
   type ServerContext,
+  type RequestStateCodec,
 } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { getTenantContext } from "./identity";
@@ -59,6 +59,31 @@ function getConfirmCodec(): RequestStateCodec<ConfirmPayload> {
   return codec;
 }
 
+// The 2026-07-28 revision has no session/handshake, so a client's declared
+// capabilities ride on every single request, under this reserved _meta key -
+// not a server-side flag set once at connect time. Mirrors the SDK's own
+// internal check (`this._clientCapabilities?.elicitation`) exactly, read
+// from the one place a tool handler can actually reach it. Confirmed by
+// reading the shipped source (dist/mcp-*.mjs), not assumed: inputRequired()
+// itself is a pure data builder that never validates capabilities - the
+// real check (and the MissingRequiredClientCapabilityError it can produce)
+// happens later, in the SDK's own dispatch pipeline, after a handler's
+// promise has already resolved. A try/catch around inputRequired() in this
+// function cannot see that error; checking here, before ever building the
+// input_required result, is the only place this is actually catchable.
+export function clientSupportsElicitation(mcpCtx: ServerContext, mode: "form" | "url"): boolean {
+  // RequestMetaEnvelope's shipped type is erased to `{}` (the bundled
+  // .d.mts strips its real shape) even though the runtime object genuinely
+  // carries this key - confirmed by reading the compiled source, the same
+  // kind of type/runtime gap src/auth.ts already documents for the CLI's
+  // env stub. The cast is to the one shape the SDK's own internal check
+  // actually reads (`_clientCapabilities?.elicitation` / `?.elicitation?.url`).
+  const envelope = mcpCtx.mcpReq.envelope as Record<string, unknown> | undefined;
+  const capabilities = envelope?.[CLIENT_CAPABILITIES_META_KEY] as { elicitation?: { url?: boolean } } | undefined;
+  if (mode === "url") return Boolean(capabilities?.elicitation?.url);
+  return Boolean(capabilities?.elicitation);
+}
+
 async function hashArgs(args: Record<string, unknown>): Promise<string> {
   const bytes = new TextEncoder().encode(JSON.stringify(args, Object.keys(args).sort()));
   const digest = await crypto.subtle.digest("SHA-256", bytes);
@@ -104,44 +129,43 @@ export async function requireConfirmation(
     return null;
   }
 
+  if (!clientSupportsElicitation(mcpCtx, "form")) {
+    // Confirmed live: a client that doesn't declare the elicitation
+    // capability made inputRequired.elicit() produce a hard
+    // MissingRequiredClientCapabilityError (checked downstream in the
+    // SDK's own dispatch pipeline, not catchable from here) instead of
+    // degrading gracefully - AGENTS.md's "plain two-call fallback for
+    // clients without elicitation" existed only in this tool's message
+    // text until this check was added. The tool call still succeeds (as
+    // a plain CallToolResult, not input_required), asking the caller to
+    // repeat the exact same call with confirmed: true added.
+    return {
+      content: [
+        {
+          type: "text" as const,
+          text:
+            `${message} Your client doesn't support interactive confirmation prompts, so call ` +
+            `${toolName} again with the exact same arguments plus "confirmed": true to proceed.`,
+        },
+      ],
+    };
+  }
+
   // mint() requires ctx whenever the codec was built with a bind
   // callback (it throws a TypeError otherwise) - the bind callback
   // itself ignores this value and reads getTenantContext() instead, so
   // any real ServerContext satisfies it; passing mcpCtx straight
   // through is correct and avoids constructing a second one.
   const requestState = await getConfirmCodec().mint({ tool: toolName, argsHash }, mcpCtx);
-  try {
-    return inputRequired({
-      inputRequests: {
-        confirm: inputRequired.elicit({
-          message,
-          requestedSchema: ConfirmResponseSchema,
-        }),
-      },
-      requestState,
-    });
-  } catch (error) {
-    if (error instanceof MissingRequiredClientCapabilityError) {
-      // Confirmed live (step 21's identical code hit this for real): a
-      // client that doesn't declare the elicitation capability makes
-      // inputRequired.elicit() throw this, rather than degrade
-      // gracefully - this is the actual fallback AGENTS.md asks for,
-      // not just documentation of one. The tool call still succeeds (as
-      // a plain CallToolResult, not input_required), asking the caller
-      // to repeat the exact same call with confirmed: true added.
-      return {
-        content: [
-          {
-            type: "text" as const,
-            text:
-              `${message} Your client doesn't support interactive confirmation prompts, so call ` +
-              `${toolName} again with the exact same arguments plus "confirmed": true to proceed.`,
-          },
-        ],
-      };
-    }
-    throw error;
-  }
+  return inputRequired({
+    inputRequests: {
+      confirm: inputRequired.elicit({
+        message,
+        requestedSchema: ConfirmResponseSchema,
+      }),
+    },
+    requestState,
+  });
 }
 
 // Drop-in for McpServer's own `requestState.verify` option (new

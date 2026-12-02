@@ -1,5 +1,5 @@
 import { env, tracing } from "cloudflare:workers";
-import { McpServer, inputRequired, MissingRequiredClientCapabilityError } from "@modelcontextprotocol/server";
+import { McpServer, inputRequired } from "@modelcontextprotocol/server";
 import { createMcpHandler } from "agents/mcp/server";
 import { requireMcpAuth } from "@better-auth/mcp";
 import { RESOURCE_MIME_TYPE, registerAppResource, registerAppTool } from "@modelcontextprotocol/ext-apps/server";
@@ -36,7 +36,7 @@ import {
   approvePurchaseOrder,
 } from "./purchase-orders";
 import { enforceRateLimit, getUserStateStub } from "./user-state";
-import { requireConfirmation, verifyConfirmRequestState } from "./confirm";
+import { clientSupportsElicitation, requireConfirmation, verifyConfirmRequestState } from "./confirm";
 import { extractToolCall, logToolCall, toolCallContext } from "./logging";
 import { PLAN_LIMITS, PLANS, PLAN_PRICE_USD, checkPlanAndUsage, readBillingInfo, type Plan } from "./billing";
 import { getCompanyUsageStub } from "./company-usage";
@@ -874,31 +874,27 @@ function createServer(): McpServer {
         "only - a non-admin gets a clear error.",
       inputSchema: { plan: z.enum(PLANS.filter((p) => p !== "free") as ["pro", "team"]).describe("The plan to switch to.") },
     },
-    async ({ plan }) => {
+    async ({ plan }, mcpCtx) => {
       const ctx = getTenantContext();
       if (ctx.role !== "admin") {
         return { content: [{ type: "text", text: "You must be an admin of this company to change its plan." }], isError: true };
       }
       const url = await createUpgradeCheckoutUrl(ctx.orgId, plan as "pro" | "team");
       const message = `Opening Stripe Checkout to switch your company to the ${plan} plan ($${PLAN_PRICE_USD[plan as Plan]}/month).`;
-      try {
-        return inputRequired({
-          inputRequests: {
-            checkout: inputRequired.elicitUrl({ message, url }),
-          },
-        });
-      } catch (error) {
-        if (error instanceof MissingRequiredClientCapabilityError) {
-          // AGENTS.md's "plain two-call fallback for clients without
-          // elicitation": a client that can't open a URL interactively
-          // still gets the real Checkout URL, as plain text, to open
-          // itself. Nothing to confirm on a second call here - the plan
-          // only changes once Stripe's own webhook fires, never from a
-          // client round-trip, so there's no confirmation state to seal.
-          return { content: [{ type: "text", text: `${message} Open this URL to complete checkout: ${url}` }] };
-        }
-        throw error;
+      if (!clientSupportsElicitation(mcpCtx, "url")) {
+        // AGENTS.md's "plain two-call fallback for clients without
+        // elicitation": a client that can't open a URL interactively
+        // still gets the real Checkout URL, as plain text, to open
+        // itself. Nothing to confirm on a second call here - the plan
+        // only changes once Stripe's own webhook fires, never from a
+        // client round-trip, so there's no confirmation state to seal.
+        return { content: [{ type: "text", text: `${message} Open this URL to complete checkout: ${url}` }] };
       }
+      return inputRequired({
+        inputRequests: {
+          checkout: inputRequired.elicitUrl({ message, url }),
+        },
+      });
     },
   );
 

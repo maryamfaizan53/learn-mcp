@@ -1,5 +1,5 @@
 import { env, tracing } from "cloudflare:workers";
-import { McpServer, inputRequired, MissingRequiredClientCapabilityError } from "@modelcontextprotocol/server";
+import { McpServer, inputRequired } from "@modelcontextprotocol/server";
 import { createMcpHandler } from "agents/mcp/server";
 import { requireMcpAuth } from "@better-auth/mcp";
 import { RESOURCE_MIME_TYPE, registerAppResource, registerAppTool } from "@modelcontextprotocol/ext-apps/server";
@@ -48,7 +48,7 @@ import {
 } from "./orders";
 import { resolveTier, type TenantContext } from "./tenant";
 import { enforceRateLimit, getUserStateStub } from "./user-state";
-import { requireConfirmation, verifyConfirmRequestState } from "./confirm";
+import { clientSupportsElicitation, requireConfirmation, verifyConfirmRequestState } from "./confirm";
 import { extractToolCall, logToolCall, toolCallContext } from "./logging";
 import { PLAN_LIMITS, PLANS, PLAN_PRICE_USD, checkPlanAndUsage, readBillingInfo, type Plan } from "./billing";
 import { getCompanyUsageStub } from "./company-usage";
@@ -1564,7 +1564,7 @@ function createServer(): McpServer {
         plan: z.enum(PLANS.filter((p) => p !== "free") as ["pro", "team"]).describe("The plan to switch to."),
       },
     },
-    async ({ plan }) => {
+    async ({ plan }, mcpCtx) => {
       const ctx = getTenantContext();
       if (ctx.role !== "admin") {
         return {
@@ -1581,24 +1581,19 @@ function createServer(): McpServer {
       // again (it just opens a fresh Checkout session) if the user
       // backs out and asks again.
       const message = `Opening Stripe Checkout to switch your company to the ${plan} plan ($${PLAN_PRICE_USD[plan as Plan]}/month).`;
-      try {
-        return inputRequired({
-          inputRequests: {
-            checkout: inputRequired.elicitUrl({ message, url }),
-          },
-        });
-      } catch (error) {
-        if (error instanceof MissingRequiredClientCapabilityError) {
-          // AGENTS.md's "plain two-call fallback for clients without
-          // elicitation": confirmed live (step 21's identical code hit
-          // this for real) - a client that can't open a URL
-          // interactively still gets the real Checkout URL, as plain
-          // text, to open itself. Nothing to confirm on a second call:
-          // the plan only changes once Stripe's own webhook fires.
-          return { content: [{ type: "text", text: `${message} Open this URL to complete checkout: ${url}` }] };
-        }
-        throw error;
+      if (!clientSupportsElicitation(mcpCtx, "url")) {
+        // AGENTS.md's "plain two-call fallback for clients without
+        // elicitation": confirmed live - a client that can't open a URL
+        // interactively still gets the real Checkout URL, as plain
+        // text, to open itself. Nothing to confirm on a second call:
+        // the plan only changes once Stripe's own webhook fires.
+        return { content: [{ type: "text", text: `${message} Open this URL to complete checkout: ${url}` }] };
       }
+      return inputRequired({
+        inputRequests: {
+          checkout: inputRequired.elicitUrl({ message, url }),
+        },
+      });
     },
   );
 

@@ -1,13 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
-import type { InputRequiredResult, ServerContext } from "@modelcontextprotocol/server";
+import { CLIENT_CAPABILITIES_META_KEY, type InputRequiredResult, type ServerContext } from "@modelcontextprotocol/server";
 import { requireConfirmation, verifyConfirmRequestState } from "../src/confirm";
 import { tenantStorage } from "../src/identity";
 import type { TenantContext } from "../src/tenant";
 
 // requireConfirmation can also return a plain CallToolResult (the
-// no-elicitation fallback - see src/confirm.ts), which these fakes never
-// trigger (they always exercise the sealed-requestState path). Narrows
-// the type for the tests below rather than asserting with `!`.
+// no-elicitation fallback - see src/confirm.ts): every fake below declares
+// full elicitation support except mcpReqWithoutElicitation(), used only by
+// that fallback's own describe block. Narrows the type for the
+// elicitation-path tests rather than asserting with `!`.
 function expectInputRequired(result: Awaited<ReturnType<typeof requireConfirmation>>): InputRequiredResult {
   if (!result || !("resultType" in result)) {
     throw new Error("Expected an input_required result, got a plain CallToolResult or null.");
@@ -21,12 +22,17 @@ function ctxFor(orgId: string, userId: string): TenantContext {
 
 // A minimal stand-in for ServerContext, enough to exercise the real
 // codec exactly as the SDK calls it on a retry - requireConfirmation and
-// mint() only ever read mcpReq.inputResponses/requestState, and the bind
-// callback in src/confirm.ts ignores the ctx argument entirely in favor
-// of getTenantContext(), so the rest of this shape is never read.
+// mint() only ever read mcpReq.inputResponses/requestState/envelope, and
+// the bind callback in src/confirm.ts ignores the ctx argument entirely in
+// favor of getTenantContext(), so the rest of this shape is never read.
+// Declares full elicitation support by default (every test below exercises
+// a client that CAN do interactive confirmation, unless it explicitly opts
+// out via `elicitation: undefined`) - a real client almost always can, and
+// the no-capability fallback has its own dedicated describe block.
 function fakeServerContext(
   inputResponses: Record<string, unknown> | undefined,
   state: unknown,
+  elicitation: { url?: boolean } | undefined = {},
 ): ServerContext {
   return {
     mcpReq: {
@@ -34,6 +40,7 @@ function fakeServerContext(
       method: "tools/call",
       inputResponses,
       requestState: () => state,
+      envelope: { [CLIENT_CAPABILITIES_META_KEY]: elicitation ? { elicitation } : {} },
       signal: new AbortController().signal,
       send: async () => {},
       notify: async () => {},
@@ -47,6 +54,10 @@ function mcpReqWithoutState() {
 
 function mcpReqWith(state: unknown, inputResponses: Record<string, unknown>) {
   return fakeServerContext(inputResponses, state) as Parameters<typeof requireConfirmation>[0];
+}
+
+function mcpReqWithoutElicitation() {
+  return fakeServerContext(undefined, undefined, undefined) as Parameters<typeof requireConfirmation>[0];
 }
 
 describe("remove_member confirmation: sealed requestState", () => {
@@ -153,6 +164,23 @@ describe("remove_member confirmation: plain two-call fallback (no elicitation)",
         await requireConfirmation(mcpReqWithoutState(), "remove_member", { email: "a@example.com", confirmed: false }, "Remove a?"),
       );
       expect(result.resultType).toBe("input_required");
+    });
+  });
+
+  // This is the exact bug a real client hit live: a client that doesn't
+  // declare the elicitation capability got a hard crash
+  // (MissingRequiredClientCapabilityError) from the first version of this
+  // fix, which only wrapped inputRequired() in a try/catch - that call
+  // never actually throws (it's a pure data builder), so the catch never
+  // ran. This test is what would have caught that regression: it asserts
+  // a plain CallToolResult, never an input_required one, for a client that
+  // never declares elicitation support at all.
+  it("a client that never declares elicitation support gets the plain-text fallback, not input_required", async () => {
+    await tenantStorage.run(ctxFor("company-a", "admin-1"), async () => {
+      const result = await requireConfirmation(mcpReqWithoutElicitation(), "remove_member", { email: "a@example.com" }, "Remove a?");
+      expect(result).not.toBeNull();
+      expect(result && "resultType" in result).toBe(false);
+      expect((result as { content: { text: string }[] }).content[0]!.text).toContain('"confirmed": true');
     });
   });
 });
