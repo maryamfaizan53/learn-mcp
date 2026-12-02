@@ -57,7 +57,7 @@ const QUESTION_SQL: Record<BusinessQuestion, string> = {
     order by revenue desc
   `,
   average_order_value: `
-    select avg(order_total) as average_order_value
+    select round(avg(order_total), 2) as average_order_value
     from (
       select o.order_id, sum(oi.quantity * oi.unit_price) as order_total
       from orders o
