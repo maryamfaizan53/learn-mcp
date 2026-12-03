@@ -165,3 +165,20 @@ matching fingerprint) → `step-07` → … → `step-13`. This branch's parent 
 To bring the live server back, create Hyperdrive configs from this branch's
 `learn_mcp_connector` connection strings, put the new ids in `wrangler.jsonc`, and run
 `npm run deploy`.
+
+## Live tool retest (2026-12-03)
+
+Through Claude Code's MCP connector against the deployed `learn-mcp-step-10` Worker, signed in as
+maryam's company (`mhyurke6…`):
+
+- `get_sales_summary` (month) returned all 12 months of 2026, $4,983.83 in total.
+- `update_company_playbook` saved the company's playbook: target "at least $400 revenue every month,
+  flag any month under $150 as a problem month", the 10%-without-approval discount term, and the
+  manager sign-off rule above 10%.
+- Read against that playbook, 5 months miss the target and are all problem months: Jan $129.97,
+  Feb $147.46, Apr $93.00, Aug $103.99, Oct $128.46. The other 7 months are at or above $473.
+
+Skills over MCP: Claude Code lists this server's tools but surfaces no MCP skills, so whether a client
+actually loads `monthly-sales-review` and the `company-playbook` skill still has to be checked in
+claude.ai and ChatGPT, against the client support matrix
+(https://modelcontextprotocol.io/extensions/client-matrix). Record what each one shows there.
