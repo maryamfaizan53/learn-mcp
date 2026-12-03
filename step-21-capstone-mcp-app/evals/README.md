@@ -58,9 +58,19 @@ looking up an id, which is the mistake the first version of this doc made.
 `skipConsent = 1` means the eval script's sign-in goes straight from a session to an authorization
 code, the same way any trusted first-party client would — no `/consent` page to drive.
 
-**PowerShell note**: the backslash-escaped double quotes above (`\"openid\"`) are bash syntax. In
-PowerShell, double the quotes instead (`""openid""`), or the CLI will mis-parse the command and
-throw `Unknown arguments`.
+**PowerShell note**: the backslash-escaped double quotes above (`\"openid\"`) are bash syntax, and
+doubling them (`""openid""`) does **not** work either: Windows PowerShell strips the inner quotes
+on the way to `wrangler`, so D1 silently stores `[openid]` and `[http://localhost:9999/callback]`
+(not valid JSON). `npm run evals` then fails with `invalid_redirect`. Found for real on step 21.
+On Windows, build the JSON arrays with SQLite's own `json_array()`, which needs no double quotes
+at all:
+
+```powershell
+npx wrangler d1 execute <your-d1-name> --remote --command "insert into oauthClient (id, clientId, disabled, skipConsent, scopes, redirectUris, tokenEndpointAuthMethod, grantTypes, responseTypes, requirePKCE, createdAt, updatedAt) values (lower(hex(randomblob(16))), 'eval-client', 0, 1, json_array('openid'), json_array('http://localhost:9999/callback'), 'none', json_array('authorization_code'), json_array('code'), 1, datetime('now'), datetime('now')) on conflict(clientId) do update set scopes = excluded.scopes, redirectUris = excluded.redirectUris, grantTypes = excluded.grantTypes, responseTypes = excluded.responseTypes, skipConsent = 1, disabled = 0;"
+```
+
+Check it with `select redirectUris from oauthClient where clientId = 'eval-client';`. The value
+must show quotes: `["http://localhost:9999/callback"]`.
 
 **3. Set these in `.dev.vars`** (never commit a real API key):
 
