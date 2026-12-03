@@ -307,3 +307,16 @@ The original `step-21-done` tag predates these fixes. Redeploy, then tag `step-2
   own `learn_mcp_connector` role (no `BYPASSRLS`). All 11 tenant tables have row-level security forced. With no
   tenant set the role sees 0 products. As a different company it sees 0 products, suppliers, purchase orders or
   supplier-term passages. As the owning company it sees its own 3 products.
+
+## Sell the work: which service I would sell first
+
+After reading [Sell the work, not the software](https://agentfactory.panaversity.org/from-skills-to-income/sell-the-work-not-the-software/)
+and the three pages after it:
+
+I would first sell an AI-Powered Monthly Sales Review and Business Intelligence Service to small and medium-sized businesses, particularly e-commerce stores, wholesalers, and retail companies that lack dedicated data analysts.
+
+Using an MCP connector, the AI would securely access company sales data, analyze revenue against company-specific targets, identify underperforming months, generate visual reports, and provide actionable recommendations based on the company's playbook.
+
+I would charge $49 per completed monthly sales review, including revenue analysis, performance charts, target comparisons, problem-month identification, and actionable business recommendations.
+
+The key selling point is that businesses pay for a completed business outcome rather than AI usage, tokens, or hours worked, saving time and reducing manual reporting costs.
