@@ -194,6 +194,9 @@ describe("remove_member confirmation: plain two-call fallback (no elicitation)",
       expect(result).not.toBeNull();
       expect(result && "resultType" in result).toBe(false);
       expect((result as { content: { text: string }[] }).content[0]!.text).toContain('"confirmed": true');
+      // An error result, so a tool with an outputSchema doesn't fail output
+      // validation on this text-only reply (seen live in ChatGPT).
+      expect((result as { isError?: boolean }).isError).toBe(true);
     });
   });
 });

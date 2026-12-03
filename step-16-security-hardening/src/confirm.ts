@@ -109,7 +109,7 @@ export async function requireConfirmation(
   toolName: string,
   args: Record<string, unknown>,
   message: string,
-): Promise<ReturnType<typeof inputRequired> | { content: { type: "text"; text: string }[] } | null> {
+): Promise<ReturnType<typeof inputRequired> | { content: { type: "text"; text: string }[]; isError: true } | null> {
   const argsHash = await hashArgs(args);
   const verified = mcpCtx.mcpReq.requestState<ConfirmPayload>();
   const accepted = acceptedContent(mcpCtx.mcpReq.inputResponses, "confirm", ConfirmResponseSchema);
@@ -153,6 +153,13 @@ export async function requireConfirmation(
             `${toolName} again with the exact same arguments plus "confirmed": true to proceed.`,
         },
       ],
+      // Flagged as an error result so the SDK skips outputSchema validation.
+      // Found live in ChatGPT (no elicitation): bulk_import_orders declares an
+      // outputSchema, and this text-only reply has no structuredContent, so
+      // the SDK rejected it as an "output validation error" and the model
+      // never saw the ask-to-confirm message. Nothing was done yet, so an
+      // error result is also the honest shape for it.
+      isError: true,
     };
   }
 
