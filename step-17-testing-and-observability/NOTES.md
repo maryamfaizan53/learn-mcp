@@ -160,3 +160,9 @@ the code at this step's tag, its tests (`npm test`; the cross-tenant suite runs 
 `step-17` in the `mcp-tool` Neon project), and the test results recorded above. To bring it back: recreate the two Hyperdrive configs
 from that branch's `learn_mcp_connector` connection strings, put the ids in `wrangler.jsonc`, and
 `npm run deploy`.
+
+## Reflection
+
+- **What I learned:** I learned the difference between traditional software testing and AI evaluations. A tool can function correctly at the code level while the AI still selects the wrong tool, passes incorrect arguments, or misinterprets the result.
+- **What was hard, and how I got past it:** Throughout connector testing, I encountered unavailable tools, database connection failures, empty results, and duplicate draft quantities. Testing operations individually and inspecting their returned results helped me distinguish infrastructure problems from application and AI behavior problems.
+- **What I will learn next on my own:** I will explore automated MCP evaluations, regression testing, structured logging, distributed tracing, and continuous integration pipelines for AI applications.

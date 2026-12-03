@@ -121,3 +121,9 @@ npx wrangler kv namespace create NOTES
 
 Put the printed id in `wrangler.jsonc`'s `kv_namespaces` entry before deploying. Deployed URL for
 clients: `https://learn-mcp-step-03.<your-subdomain>.workers.dev/mcp`.
+
+## Reflection
+
+- **What I learned:** I learned the difference between the three core MCP primitives: tools, resources, and prompts. Tools execute actions, resources provide contextual information, and prompts provide reusable interaction templates.
+- **What was hard, and how I got past it:** Understanding when to expose information as a resource rather than a tool was challenging. Comparing their responsibilities through practical examples helped me understand how to select the appropriate primitive.
+- **What I will learn next on my own:** I will explore dynamic resource templates, prompt arguments, resource discovery, and how different MCP clients support these primitives.

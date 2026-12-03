@@ -145,3 +145,9 @@ the code at this step's tag, its tests (`npm test`; the cross-tenant suite runs 
 `step-20` in the `mcp-tool` Neon project), and the test results recorded above. To bring it back: recreate the two Hyperdrive configs
 from that branch's `learn_mcp_connector` connection strings, put the ids in `wrangler.jsonc`, and
 `npm run deploy`.
+
+## Reflection
+
+- **What I learned:** I learned how an MCP application can become a commercial SaaS product through subscription plans, usage tracking, plan-based permissions, and Stripe integration. I understood that billing and usage restrictions must be enforced by the server rather than the AI model.
+- **What was hard, and how I got past it:** Understanding the difference between requesting a subscription upgrade and actually activating a paid plan was challenging. I tested current-plan retrieval, usage limits, and Pro-plan upgrade requests. This helped me understand why payment completion and subscription status must be verified separately.
+- **What I will learn next on my own:** I will explore Stripe webhooks, subscription lifecycle management, usage-based billing, payment idempotency, and outcome-based pricing for AI services.

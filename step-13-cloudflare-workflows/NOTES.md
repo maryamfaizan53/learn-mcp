@@ -162,3 +162,9 @@ the code at this step's tag, its tests (`npm test`; the cross-tenant suite runs 
 `step-13` in the `learn-mcp-steps-07-13` Neon project), and the test results recorded above. To bring it back: recreate the two Hyperdrive configs
 from that branch's `learn_mcp_connector` connection strings, put the ids in `wrangler.jsonc`, and
 `npm run deploy`.
+
+## Reflection
+
+- **What I learned:** I learned how Cloudflare Workflows support durable, multi-stage business processes that can continue independently of a single tool call. I understood how a sales report can move through processing, human approval, and completion stages.
+- **What was hard, and how I got past it:** Understanding the difference between background queues and durable workflows was challenging. I broke the sales-report process into individual stages to understand status checking, approval, and recovery from failures.
+- **What I will learn next on my own:** I will explore workflow orchestration, checkpointing, automatic retries, human-in-the-loop approval, and recovery from interrupted workflows.

@@ -320,3 +320,9 @@ Using an MCP connector, the AI would securely access company sales data, analyze
 I would charge $49 per completed monthly sales review, including revenue analysis, performance charts, target comparisons, problem-month identification, and actionable business recommendations.
 
 The key selling point is that businesses pay for a completed business outcome rather than AI usage, tokens, or hours worked, saving time and reducing manual reporting costs.
+
+## Reflection
+
+- **What I learned:** I learned how to combine the previous MCP concepts into a practical, client-oriented inventory management application. I explored stock monitoring, supplier management, purchase orders, policy retrieval, dashboard visualization, and subscription management through natural-language interactions.
+- **What was hard, and how I got past it:** Coordinating multiple business operations while maintaining correct inventory state was challenging. I tested low-stock products, identified suppliers, created purchase orders, checked their statuses, and approved orders after confirming that the goods had been received. I also tested supplier policy questions and subscription upgrade requests. These activities helped me understand why validation, confirmation, and accurate business data are essential in a complete MCP application.
+- **What I will learn next on my own:** I will explore production deployment, inventory forecasting, automated replenishment, supplier integrations, commercial onboarding, and how to sell MCP applications based on measurable business outcomes.

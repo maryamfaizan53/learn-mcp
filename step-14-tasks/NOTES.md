@@ -199,3 +199,9 @@ the code at this step's tag, its tests (`npm test`; the cross-tenant suite runs 
 `step-14` in the `mcp-tool` Neon project), and the test results recorded above. To bring it back: recreate the two Hyperdrive configs
 from that branch's `learn_mcp_connector` connection strings, put the ids in `wrangler.jsonc`, and
 `npm run deploy`.
+
+## Reflection
+
+- **What I learned:** I learned how MCP Tasks support long-running operations without requiring the AI client to remain blocked until the work finishes. I understood the importance of task identifiers, progress tracking, and retrieving completed results.
+- **What was hard, and how I got past it:** Understanding the difference between a normal synchronous tool call, a durable workflow, and an MCP Task was challenging. Studying their execution lifecycles and fallback mechanisms helped me understand their individual responsibilities.
+- **What I will learn next on my own:** I will explore task cancellation, asynchronous communication, progress notifications, and compatibility across different MCP clients.

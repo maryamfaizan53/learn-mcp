@@ -195,3 +195,9 @@ the code at this step's tag, its tests (`npm test`; the cross-tenant suite runs 
 `step-19` in the `mcp-tool` Neon project), and the test results recorded above. To bring it back: recreate the two Hyperdrive configs
 from that branch's `learn_mcp_connector` connection strings, put the ids in `wrangler.jsonc`, and
 `npm run deploy`.
+
+## Reflection
+
+- **What I learned:** I learned how intent-driven generative UI allows an AI agent to select and compose appropriate interfaces from approved components. Different business requests can produce tables, revenue charts, KPI cards, or interactive order forms.
+- **What was hard, and how I got past it:** Understanding when the AI should display a particular interface instead of returning plain text was challenging. I tested different business requests, including quarterly orders, revenue by product, business performance, order creation, and team membership, to evaluate the expected interface for each intent.
+- **What I will learn next on my own:** I will explore schema-driven UI generation, reusable React components, widget validation, responsive dashboards, and secure communication between MCP Apps and their host clients.
