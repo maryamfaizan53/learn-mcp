@@ -183,13 +183,17 @@ not a guess at an undocumented API.
 
 ## ChatGPT testing
 
-Not tested against ChatGPT (developer mode) - only Claude/claude.ai, per the time available this session. This step has not been verified there; add a ChatGPT connector pointed at this step's deployed `/mcp` URL and confirm before treating this step as fully submission-ready.
+**Tested in ChatGPT on 2026-12-03** against the live server - see "Live test after redeploying" below.
+`subscribe_events` (order.created), then `create_order` (order #74), then about 20 seconds later
+`list_recent_events` returned the new `order.created` event (id `f8b0f04a…`) alongside the earlier one
+for order #73. Screenshot: `chatgpt.png`. ChatGPT received the event through the
+`list_recent_events` fallback; it doesn't use the Events extension's `subscriptions/listen` stream.
 
 ## Live test after redeploying (2026-12-03)
 
 The step was brought back online (new Hyperdrive configs, ids in `wrangler.jsonc`; the deploy wired
 the Worker as producer and consumer of `learn-mcp-step-15-events` and `-order-imports`, plus the
-report Workflow). Then, from Claude, signed in as maryam's company (`EWD7…`): subscribe to
+report Workflow). Then, from ChatGPT, signed in as maryam's company (`EWD7…`): subscribe to
 `order.created`, create an order, list recent events.
 
 Checked directly in the `step-15` Neon branch afterwards, not just from the chat answer:
@@ -200,3 +204,5 @@ Checked directly in the `step-15` Neon branch afterwards, not just from the chat
 
 So the full path works on the live server: tool → queue → consumer → `events` table →
 `list_recent_events`.
+
+Still to capture: the same three prompts in claude.ai (`claude.png`).
