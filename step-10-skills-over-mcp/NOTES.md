@@ -182,3 +182,7 @@ Skills over MCP: Claude Code lists this server's tools but surfaces no MCP skill
 actually loads `monthly-sales-review` and the `company-playbook` skill still has to be checked in
 claude.ai and ChatGPT, against the client support matrix
 (https://modelcontextprotocol.io/extensions/client-matrix). Record what each one shows there.
+
+Screenshot `claude.png`: the Claude app rendering this server's `sales-chart` widget inline ("Widget
+from learn-mcp-step-10 · Get sales summary", all 12 months), followed by the `update_company_playbook`
+call. It was taken in the Claude app during the Claude Code test session above, not an ordinary chat.
