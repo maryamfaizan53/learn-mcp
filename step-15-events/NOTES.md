@@ -184,3 +184,19 @@ not a guess at an undocumented API.
 ## ChatGPT testing
 
 Not tested against ChatGPT (developer mode) - only Claude/claude.ai, per the time available this session. This step has not been verified there; add a ChatGPT connector pointed at this step's deployed `/mcp` URL and confirm before treating this step as fully submission-ready.
+
+## Live test after redeploying (2026-12-03)
+
+The step was brought back online (new Hyperdrive configs, ids in `wrangler.jsonc`; the deploy wired
+the Worker as producer and consumer of `learn-mcp-step-15-events` and `-order-imports`, plus the
+report Workflow). Then, from Claude, signed in as maryam's company (`EWD7…`): subscribe to
+`order.created`, create an order, list recent events.
+
+Checked directly in the `step-15` Neon branch afterwards, not just from the chat answer:
+
+- `orders`: order #74, Priya Nair, 1 × Desk Lamp at $24.99, dated 2026-12-03;
+- `events`: a matching `order.created` row for order #74 ($24.99) at 13:56:35 UTC, carrying the same
+  company's `org_id`, written by the events-queue consumer.
+
+So the full path works on the live server: tool → queue → consumer → `events` table →
+`list_recent_events`.
