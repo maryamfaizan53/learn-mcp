@@ -152,3 +152,11 @@ Claude (import 1) and ChatGPT (import 2): two valid rows and two bad ones.
 - `get_import_status` first showed 0 rows done, then, after about a minute (the queue delivers in
   batches), `finished: true` with **2 done and 2 failed**: row 3 "No customer named \"Nobody Real\""
   and row 4 "No product named \"Flying Car\"". One bad row doesn't stop the others.
+
+**Server status (2026-12-03):** the Worker is deployed and sign-in works, but its database tools are
+offline: Cloudflare's free plan allows only 10 Hyperdrive configs in total, and this step's two were
+deleted so later steps could be brought live and tested. Nothing else was removed. To verify this step:
+the code at this step's tag, its tests (`npm test`; the cross-tenant suite runs against its Neon branch,
+`step-12` in the `learn-mcp-steps-07-13` Neon project), and the test results recorded above. To bring it back: recreate the two Hyperdrive configs
+from that branch's `learn_mcp_connector` connection strings, put the ids in `wrangler.jsonc`, and
+`npm run deploy`.

@@ -1,5 +1,8 @@
 # Step 20 notes: Billing and distribution
 
+**Live MCP server:** https://learn-mcp-step-20.maryamfaizan-mcp.workers.dev/mcp
+
+
 ## Deployed and tested for real
 
 Live at `https://learn-mcp-step-20.maryamfaizan-mcp.workers.dev`. Real infra: Hyperdrive
@@ -134,3 +137,11 @@ needed to try again, which is the correct, expected behavior for a declined elic
   policy passages.
 
 The original `step-20-done` tag predates these fixes. Redeploy, then tag `step-20-done-v2`.
+
+**Server status (2026-12-03):** the Worker is deployed and sign-in works, but its database tools are
+offline: Cloudflare's free plan allows only 10 Hyperdrive configs in total, and this step's two were
+deleted so later steps could be brought live and tested. Nothing else was removed. To verify this step:
+the code at this step's tag, its tests (`npm test`; the cross-tenant suite runs against its Neon branch,
+`step-20` in the `mcp-tool` Neon project), and the test results recorded above. To bring it back: recreate the two Hyperdrive configs
+from that branch's `learn_mcp_connector` connection strings, put the ids in `wrangler.jsonc`, and
+`npm run deploy`.

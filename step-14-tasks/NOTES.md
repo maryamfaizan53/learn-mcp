@@ -1,5 +1,8 @@
 # Step 14 notes — Long-Running Work with Tasks
 
+**Live MCP server:** https://learn-mcp-step-14.maryamfaizan-mcp.workers.dev/mcp
+
+
 ## What this step does
 
 Step 13's server, now also exposing `generate_sales_report` through the
@@ -188,3 +191,11 @@ unsupported shape or silently skipping the step.
 ## ChatGPT testing
 
 Not tested against ChatGPT (developer mode) - only Claude/claude.ai, per the time available this session. This step has not been verified there; add a ChatGPT connector pointed at this step's deployed `/mcp` URL and confirm before treating this step as fully submission-ready.
+
+**Server status (2026-12-03):** the Worker is deployed and sign-in works, but its database tools are
+offline: Cloudflare's free plan allows only 10 Hyperdrive configs in total, and this step's two were
+deleted so later steps could be brought live and tested. Nothing else was removed. To verify this step:
+the code at this step's tag, its tests (`npm test`; the cross-tenant suite runs against its Neon branch,
+`step-14` in the `mcp-tool` Neon project), and the test results recorded above. To bring it back: recreate the two Hyperdrive configs
+from that branch's `learn_mcp_connector` connection strings, put the ids in `wrangler.jsonc`, and
+`npm run deploy`.

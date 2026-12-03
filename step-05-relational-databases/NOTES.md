@@ -1,5 +1,8 @@
 # Step 5 notes — relational databases and normal forms with Neon
 
+**Live MCP server:** https://learn-mcp-step-05.maryamfaizan-mcp.workers.dev/mcp
+
+
 ## What this step does
 
 The notes server from steps 2–4 is gone. In its place: a Neon Postgres

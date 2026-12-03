@@ -1,5 +1,8 @@
 # Step 13 notes — Durable Jobs with Cloudflare Workflows
 
+**Live MCP server:** https://learn-mcp-step-13.maryamfaizan-mcp.workers.dev/mcp
+
+
 ## What this step does
 
 Step 12's server, now with a `generate_sales_report` Cloudflare
@@ -150,4 +153,12 @@ matching fingerprint) → `step-07` → … → `step-13`. This branch's parent 
 
 To bring the live server back, create Hyperdrive configs from this branch's
 `learn_mcp_connector` connection strings, put the new ids in `wrangler.jsonc`, and run
+`npm run deploy`.
+
+**Server status (2026-12-03):** the Worker is deployed and sign-in works, but its database tools are
+offline: Cloudflare's free plan allows only 10 Hyperdrive configs in total, and this step's two were
+deleted so later steps could be brought live and tested. Nothing else was removed. To verify this step:
+the code at this step's tag, its tests (`npm test`; the cross-tenant suite runs against its Neon branch,
+`step-13` in the `learn-mcp-steps-07-13` Neon project), and the test results recorded above. To bring it back: recreate the two Hyperdrive configs
+from that branch's `learn_mcp_connector` connection strings, put the ids in `wrangler.jsonc`, and
 `npm run deploy`.

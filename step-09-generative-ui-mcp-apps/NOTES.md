@@ -182,3 +182,11 @@ Redeployed against the rebuilt `step-09` branch with new Hyperdrive configs
   but Claude Code shows tool results as text, not widgets, so that doesn't count as the Claude screenshot.
 
 Still to capture: the chart or table widget rendering in **claude.ai** (`claude.png`).
+
+**Server status (2026-12-03):** the Worker is deployed and sign-in works, but its database tools are
+offline: Cloudflare's free plan allows only 10 Hyperdrive configs in total, and this step's two were
+deleted so later steps could be brought live and tested. Nothing else was removed. To verify this step:
+the code at this step's tag, its tests (`npm test`; the cross-tenant suite runs against its Neon branch,
+`step-09` in the `learn-mcp-steps-07-13` Neon project), and the test results recorded above. To bring it back: recreate the two Hyperdrive configs
+from that branch's `learn_mcp_connector` connection strings, put the ids in `wrangler.jsonc`, and
+`npm run deploy`.

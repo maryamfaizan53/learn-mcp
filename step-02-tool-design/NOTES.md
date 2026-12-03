@@ -1,5 +1,8 @@
 # NOTES
 
+**Live MCP server:** https://learn-mcp-step-02.maryamfaizan-mcp.workers.dev/mcp
+
+
 Learner write-up for step 2. (Course-owned `README.md` is left alone, per `AGENTS.md`.)
 
 ## What I built

@@ -1,5 +1,8 @@
 # Step 16 notes: Security Hardening
 
+**Live MCP server:** https://learn-mcp-step-16.maryamfaizan-mcp.workers.dev/mcp
+
+
 ## What this step actually built
 
 Step 16 didn't change the server's architecture — it reviewed everything from steps 1–15 against
@@ -161,3 +164,11 @@ this session. If you want to close that gap, invite a second account you control
 
 Tagged `step-16-done` (the original submission). The fixes above came after that tag, so they're
 submitted as `step-16-done-v2` once redeployed.
+
+**Server status (2026-12-03):** the Worker is deployed and sign-in works, but its database tools are
+offline: Cloudflare's free plan allows only 10 Hyperdrive configs in total, and this step's two were
+deleted so later steps could be brought live and tested. Nothing else was removed. To verify this step:
+the code at this step's tag, its tests (`npm test`; the cross-tenant suite runs against its Neon branch,
+`step-16` in the `mcp-tool` Neon project), and the test results recorded above. To bring it back: recreate the two Hyperdrive configs
+from that branch's `learn_mcp_connector` connection strings, put the ids in `wrangler.jsonc`, and
+`npm run deploy`.
