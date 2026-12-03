@@ -2,6 +2,8 @@
 
 **Live MCP server:** https://learn-mcp-step-08.maryamfaizan-mcp.workers.dev/mcp
 
+**Defence video:** https://youtu.be/t2I5zv3LwMs
+
 ## What this step does
 
 Step 7's multi-tenant sales server, now able to answer questions about
@@ -206,3 +208,8 @@ Policy):
 - "Can a rep give a 15% discount on a $600 order?" → **cited**: Sales Policy line 1 (similarity 0.74,
   up to 10% without approval) and line 2 (0.63, above 10% needs written manager approval).
 - "How many vacation days do employees get?" → **abstained**: no passages above the 0.55 threshold.
+
+Screenshot `chatgpt.png`: ChatGPT asking "how many vacation days do employees get?" against the live
+server; `search_sales_policy` returned 0 passages with `abstained: true`, and ChatGPT said plainly that
+the Sales Policy doesn't cover it instead of guessing. Still to capture: the cited-answer screenshot in
+ChatGPT and both screenshots in claude.ai.

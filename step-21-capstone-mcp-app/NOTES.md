@@ -1,5 +1,9 @@
 # Stockroom: capstone notes
 
+**Live MCP server:** https://learn-mcp-step-21.maryamfaizan-mcp.workers.dev/mcp
+
+**Defence video:** https://youtu.be/FsZE2LsuUP8
+
 **Stockroom** - an AI-native inventory and purchasing app for small distributors and retailers.
 Staff run the stockroom by asking Claude or ChatGPT in plain language, and the right screen
 appears in the chat. Built as a genuinely new product on a fresh Neon project and D1 database,

@@ -186,3 +186,26 @@ claude.ai and ChatGPT, against the client support matrix
 Screenshot `claude.png`: the Claude app rendering this server's `sales-chart` widget inline ("Widget
 from learn-mcp-step-10 · Get sales summary", all 12 months), followed by the `update_company_playbook`
 call. It was taken in the Claude app during the Claude Code test session above, not an ordinary chat.
+
+## ChatGPT test (2026-12-03)
+
+Against the live server, signed in as maryam's company (`EWD7…`):
+
+- `list_my_companies`, `get_company_settings` and `list_orders` worked, and the orders table rendered as
+  a widget ("Opened app"). Screenshot: `chatgpt.png`.
+- `update_company_playbook` saved the same playbook ($400 monthly target, under $150 is a problem month,
+  10% discount without approval, manager sign-off above 10%), returned exactly as sent.
+- "Use the monthly-sales-review skill and our company playbook to review our 2026 monthly sales":
+  ChatGPT pulled monthly revenue with `answer_business_question` (`monthly_revenue`) and applied the
+  playbook correctly: 5 months missed the target, all of them problem months (Jan, Feb, Apr, Aug, Oct),
+  and 7 met it.
+
+**Skills over MCP support, as seen:** ChatGPT said "the monthly-sales-review skill is not exposed in my
+available skill registry", so it does not load MCP skills yet. It did the review itself from the tools
+and the playbook, which is the fallback working as intended: the playbook data is reachable through
+tools even where the skill isn't.
+
+**A client-side error worth noting:** ChatGPT reported the 2026 total as $5,483.83, but the 12 monthly
+figures it listed (and that the server returned) add up to $4,983.83. The server's data was right; the
+client's own arithmetic was $500 off. Totals a model computes itself should be checked against the
+server's numbers.
