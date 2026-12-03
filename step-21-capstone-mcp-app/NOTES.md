@@ -64,17 +64,9 @@ stdin (`echo "<key>" | wrangler secret put STRIPE_SECRET_KEY`) instead of the in
 
 ## Honest gaps
 
-- **`find_products` (product semantic search) returns nothing for a real signed-in company's own
-  products** - `db/embed.ts` only ever generates `description_embedding`s for the course's fixed
-  demo company, never for a company that signs up and seeds its own data via
-  `seed-my-company.ts`. Confirmed still true in the full eval pass (`evals/results.md`, #9 and
-  #25). A real deployment would need either an `add_product` tool that embeds on write, or an
-  extension to the seed/embed scripts. **This gap is narrower than it first looked**: it's specific
-  to products, not "semantic search in general" - `search_supplier_terms` (the other search-by-
-  meaning tool) was tested for real in the eval pass (`evals/results.md`, #8 and #17) by adding an
-  actual supplier-terms document through `add_supplier_term_document`, and it embedded on write and
-  returned correctly-ranked, cited passages immediately. So the Core "search by meaning" row is
-  genuinely met for one of its two tools; only the product-description side has the gap.
+- **`find_products` returned nothing for a real signed-in company's own products** (eval #9 and #25): only
+  `db/embed.ts` wrote description embeddings, and only for the demo company. **Fixed on 2026-12-04** with the
+  `set_product_description` tool - see "What changed since the first Honest gaps list" below.
 - The dedicated-tier path (a company with `tier = 'dedicated'`, routed to `HYPERDRIVE_ENTERPRISE`)
   was not exercised against the live deployed server in this pass - only the shared tier was
   signed up and tested. `test/tenancy.test.ts` still covers the underlying isolation guarantee
@@ -238,18 +230,24 @@ not a spreadsheet), not for raw compute.
 5. (30s) "What plan are we on?" - `get_my_plan`'s KPI card, then "upgrade us to team" - the
    URL-mode elicitation opening Stripe Checkout, never asking for a card number in the chat.
 
-## Honest gaps
+## What changed since the first "Honest gaps" list (updated 2026-12-04)
 
-- **Live deployment, the Stripe test-mode walkthrough, SSO against a real provider, and the
-  manual Claude/ChatGPT pass are all still pending** - see the top of this file.
-- **`CLIENT.md`** (prompt 9 - discovery notes, a proposal, demo feedback, acceptance tests from a
-  real or role-played client) **was not written** - this needed either a real small business or a
-  classmate playing one, neither of which this sandbox has access to.
-- **No automated CI/CD was rebuilt for this step** - step 18's own workflow pattern would apply the
-  same way, but wasn't re-created here given the scope already covered elsewhere in this step.
-- **The failing tests were not flakiness - fixed on 2026-12-04, all 44 pass.** These were earlier written
+This section replaces an older copy of the gaps list that went out of date. Where each item stands now:
+
+- **Live deployment: done.** https://learn-mcp-step-21.maryamfaizan-mcp.workers.dev/mcp, redeployed
+  2026-12-04 with the fixes below.
+- **Stripe test-mode walkthrough: done.** Upgrading through Stripe Checkout (test mode) changed the plan
+  only after Stripe's webhook confirmed payment - see `claude.png` and "Deployed and tested for real".
+- **Manual Claude and ChatGPT pass: done.** `claude.png` and `chatgpt.png` in this folder.
+- **`CLIENT.md`: written.** Discovery notes, proposal, demo feedback and acceptance tests, with the student
+  role-playing a small distributor's owner (said openly at the top of that file).
+- **Still not done: SSO against a real identity provider.** Only the `sso()` plugin's registration was
+  verified; see `SECURITY.md` for what a real setup needs.
+- **Still not done: CI for this step.** The repo's CI runs steps 17 and 18 (`.github/workflows/`); this
+  step's tests run locally (`npm test`, which needs a local Postgres - see `.dev.vars.example`).
+- **The failing tests were not flakiness - fixed on 2026-12-04, all tests pass.** These were earlier written
   off as "known pre-existing flakiness". Running the full suite against a fresh local Postgres (all
-  migrations applied with `npm run migrate`, the connector role without `BYPASSRLS`) showed three
+  migrations applied with `npm run migrate`, the connector role without `BYPASSRLS`) showed four
   real causes:
   1. **`db/migrate.ts` split SQL on every `;`**, which cut migration 0004's `do $$ ... end $$` block in
      half ("unterminated dollar-quoted string"). On a fresh database row-level security was never
@@ -265,12 +263,11 @@ not a spreadsheet), not for raw compute.
      that throws. `src/db.ts` now listens for it: ignored once the client is ended, logged otherwise.
   4. **One stale test**: `list_company_members` returns `{ members: [...] }` (its own `outputSchema`),
      but `test/auth.test.ts` read `.rows`. The test now reads `.members`.
-  Result: 9 test files, 44 tests, 0 errors, on three runs in a row.
-- **`db/embed.ts`'s demo-company product-description step has nothing to update yet** - it embeds
-  descriptions onto products named "Lug nuts (box of 20)" etc. in the `demo-company` org, but
-  nothing seeds that specific org's own products first (only `db/seed-my-company.ts`, which
-  targets whichever real company you pass it, does that). Run `seed -- demo-company` once before
-  `embed` if you want the demo company's own products to actually pick up their embeddings.
+  Result: 9 test files, all tests passing (45 with the new `set_product_description` test), 0 errors.
+- **`find_products` for a real company's own products: fixed.** New tool `set_product_description`
+  (admins only) saves a product's description and embeds it in the same call, so `find_products`
+  matches it straight away. `test/tenancy.test.ts` checks it embeds on save, finds the product for its
+  own company, and that another company can neither describe nor find it.
 
 ## Fixed after the eval pass: elicitation capability fallback was never actually wired up
 

@@ -159,6 +159,8 @@ To bring the live server back, create Hyperdrive configs from this branch's
 
 **Live test (2026-12-04), `claude.png` / `chatgpt.png`:** `start_sales_report` for 2026, then `get_report_status`. The run went from queued to running, with the numbers filled in (39 orders, $5,108.78), and stopped before the approval step as designed.
 
+**About the shared database (2026-12-04):** the Neon branch behind the shared Hyperdrive configs, `step-18-production` in the `learn-mcp-steps-07-13` project, only ever received additive migrations: `0001`-`0012` from the steps up to 18, plus `0013_billing` and `0014_tenant_stripe_customer` for step 20, which only add columns and indexes. No migration drops or changes anything an earlier step reads, so every step that shares it keeps working.
+
 ## Reflection
 
 - **What I learned:** I learned how Cloudflare Workflows support durable, multi-stage business processes that can continue independently of a single tool call. I understood how a sales report can move through processing, human approval, and completion stages.

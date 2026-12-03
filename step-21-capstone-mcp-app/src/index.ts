@@ -49,6 +49,7 @@ import {
   findProducts,
   replaceSupplierTermDocument,
   searchSupplierTerms,
+  setProductDescription,
   splitIntoPassages,
 } from "./retrieval";
 
@@ -715,6 +716,43 @@ function createServer(): McpServer {
           { type: "text", text: products.length === 0 ? "No products with a description match that closely." : products.map((p) => `${p.name} (similarity ${p.similarity.toFixed(2)}): ${p.description}`).join("\n") },
         ],
         structuredContent: { products },
+      };
+    },
+  );
+
+  server.registerTool(
+    "set_product_description",
+    {
+      description:
+        "Save what one of your company's products is for, in plain words, so find_products can find it " +
+        "by meaning (e.g. 'PTFE tape for sealing a leaky pipe joint'). Embeds the description as it " +
+        "saves. Identify the product by its SKU or exact name. Replaces any earlier description. " +
+        "Admins only.",
+      inputSchema: {
+        product: z.string().min(1).max(200).describe("The product's SKU or exact name."),
+        description: z.string().min(3).max(500).describe("What the product is for, in one or two plain sentences."),
+      },
+      outputSchema: z.object({ sku: z.string(), name: z.string(), description: z.string() }),
+      annotations: { idempotentHint: true },
+    },
+    async ({ product, description }) => {
+      const ctx = getTenantContext();
+      const rateLimited = await enforceRateLimit(ctx);
+      if (rateLimited) return rateLimited;
+      if (ctx.role !== "admin") {
+        return { content: [{ type: "text", text: "You must be an admin of this company to change product descriptions." }], isError: true };
+      }
+      const embedding = await getEmbedder().embed(description);
+      const saved = await forTenant(ctx, (client) => setProductDescription(client, ctx.orgId, product, description, embedding));
+      if (!saved) {
+        return {
+          content: [{ type: "text", text: `No product with SKU or name "${product}" in your company. Use list_products to see them.` }],
+          isError: true,
+        };
+      }
+      return {
+        content: [{ type: "text", text: `Saved the description for ${saved.name} (${saved.sku}). find_products can match it now.` }],
+        structuredContent: { ...saved, description },
       };
     },
   );

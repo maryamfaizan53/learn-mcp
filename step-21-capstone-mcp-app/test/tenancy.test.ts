@@ -5,6 +5,7 @@ import { getMcpResource } from "../src/auth";
 import { forTenant, withSharedClient } from "../src/db";
 import { getEmbedder } from "../src/embed";
 import { createPurchaseOrder } from "../src/purchase-orders";
+import { findProducts, setProductDescription } from "../src/retrieval";
 import type { TenantContext } from "../src/tenant";
 import migrationSql from "../migrations/0001_better_auth.sql?raw";
 
@@ -357,5 +358,39 @@ describe("cross-tenant isolation through the real tool surface", () => {
 
     const afterRemoval = await callTool(tokenB, "list_products", {});
     expect(afterRemoval.error?.code ?? afterRemoval.result?.isError).toBeTruthy();
+  });
+});
+
+// set_product_description: a real company's own product becomes findable
+// by meaning once its description is saved, and only by that company.
+describe("set_product_description + find_products", () => {
+  const ORG_A = "describe-test-company-a";
+  const ORG_B = "describe-test-company-b";
+
+  afterAll(async () => {
+    for (const orgId of [ORG_A, ORG_B]) {
+      await forTenant(ctxFor(orgId), (client) => client.query("delete from products where org_id = $1", [orgId]));
+    }
+  });
+
+  it("embeds on save, finds the product for its own company, and never for another company", async () => {
+    await forTenant(ctxFor(ORG_A), (client) =>
+      client.query("insert into products (org_id, sku, name, unit_cost) values ($1, 'SKU-TAPE', 'Thread tape', 2.0)", [ORG_A]),
+    );
+    const description = "PTFE tape for sealing a leaky pipe joint";
+    const embedding = await getEmbedder().embed(description);
+
+    // Company B can't describe company A's product: no row matches.
+    const fromB = await forTenant(ctxFor(ORG_B), (client) => setProductDescription(client, ORG_B, "SKU-TAPE", description, embedding));
+    expect(fromB).toBeNull();
+
+    const saved = await forTenant(ctxFor(ORG_A), (client) => setProductDescription(client, ORG_A, "SKU-TAPE", description, embedding));
+    expect(saved).toEqual({ sku: "SKU-TAPE", name: "Thread tape" });
+
+    const foundA = await forTenant(ctxFor(ORG_A), (client) => findProducts(client, ORG_A, embedding));
+    expect(foundA.map((p) => p.name)).toEqual(["Thread tape"]);
+
+    const foundB = await forTenant(ctxFor(ORG_B), (client) => findProducts(client, ORG_B, embedding));
+    expect(foundB).toHaveLength(0);
   });
 });

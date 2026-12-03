@@ -249,6 +249,8 @@ Screenshots: `screenshots/claude-schema-and-revenue.png` and `screenshots/chatgp
 
 **Live test (2026-12-04), `claude.png` / `chatgpt.png`:** asked to describe the schema, list my first 5 orders and show monthly revenue. Both clients got the normalized schema (`org_id` in every business table's primary key), the first page of 5 orders (#37-#41) from the paginated `list_orders`, and the monthly revenue.
 
+**About the shared database (2026-12-04):** the Neon branch behind the shared Hyperdrive configs, `step-18-production` in the `learn-mcp-steps-07-13` project, only ever received additive migrations: `0001`-`0012` from the steps up to 18, plus `0013_billing` and `0014_tenant_stripe_customer` for step 20, which only add columns and indexes. No migration drops or changes anything an earlier step reads, so every step that shares it keeps working.
+
 ## Reflection
 
 - **What I learned:** I learned how to work with a production database, filter orders, and create new orders through MCP.

@@ -144,6 +144,8 @@ How it was found: after the switch every tool call failed with `column "plan" do
 
 **Live test (2026-12-04), `claude.png` / `chatgpt.png`:** in Claude, `get_my_plan` showed the KPI-card widget (plan free, 18 / 100 calls, 2026-12). Asking to upgrade to Pro started `upgrade_plan`, which asks before opening Stripe Checkout (test mode); the first prompt timed out unanswered in the chat, the checkout was then completed, and `get_my_plan` afterwards showed plan pro, 20 / 2000 calls - the plan changed only once Stripe's webhook confirmed payment, as designed. In ChatGPT, on Pro, asking to upgrade started a Pro -> Team checkout ($99/month, test mode); after completing it, `get_my_plan` showed plan team, 23 / 10000 calls.
 
+**About the shared database (2026-12-04):** the Neon branch behind the shared Hyperdrive configs, `step-18-production` in the `learn-mcp-steps-07-13` project, only ever received additive migrations: `0001`-`0012` from the steps up to 18, plus `0013_billing` and `0014_tenant_stripe_customer` for step 20, which only add columns and indexes. No migration drops or changes anything an earlier step reads, so every step that shares it keeps working.
+
 ## Reflection
 
 - **What I learned:** I learned how an MCP application can become a commercial SaaS product through subscription plans, usage tracking, plan-based permissions, and Stripe integration. I understood that billing and usage restrictions must be enforced by the server rather than the AI model.

@@ -165,6 +165,8 @@ Still to capture: User A's orders in claude.ai (`claude.png`) and User B in Chat
 
 **Live test (2026-12-04), `claude.png` / `chatgpt.png`:** asked which company I'm signed in to and to list my orders. ChatGPT's connection resolved to maryam's company (admin) and listed its 40 orders. Claude's connection had signed in with a different account, so it resolved to bawany's company, and `list_orders` came back empty - none of maryam's company's orders leaked into it. That is the tenant isolation this step builds: the company comes only from the verified sign-in, never from the prompt.
 
+**About the shared database (2026-12-04):** the Neon branch behind the shared Hyperdrive configs, `step-18-production` in the `learn-mcp-steps-07-13` project, only ever received additive migrations: `0001`-`0012` from the steps up to 18, plus `0013_billing` and `0014_tenant_stripe_customer` for step 20, which only add columns and indexes. No migration drops or changes anything an earlier step reads, so every step that shares it keeps working.
+
 ## Reflection
 
 - **What I learned:** I learned how multi-tenancy keeps each company's data separate and secure.

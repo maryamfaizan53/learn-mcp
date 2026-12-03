@@ -196,6 +196,8 @@ Not tested against ChatGPT (developer mode) - only Claude/claude.ai, per the tim
 
 **Live test (2026-12-04), `claude.png` / `chatgpt.png`:** asked for the 2026 sales report as background work. Both clients started the run and polled its status; Claude followed it from queued to running and the approval wait, with the result (39 orders, $5,108.78), and ChatGPT showed the running task with its figures.
 
+**About the shared database (2026-12-04):** the Neon branch behind the shared Hyperdrive configs, `step-18-production` in the `learn-mcp-steps-07-13` project, only ever received additive migrations: `0001`-`0012` from the steps up to 18, plus `0013_billing` and `0014_tenant_stripe_customer` for step 20, which only add columns and indexes. No migration drops or changes anything an earlier step reads, so every step that shares it keeps working.
+
 ## Reflection
 
 - **What I learned:** I learned how MCP Tasks support long-running operations without requiring the AI client to remain blocked until the work finishes. I understood the importance of task identifiers, progress tracking, and retrieving completed results.

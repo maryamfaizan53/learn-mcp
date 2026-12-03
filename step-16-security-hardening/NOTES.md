@@ -169,6 +169,8 @@ submitted as `step-16-done-v2` once redeployed.
 
 **Live test (2026-12-04), `claude.png` / `chatgpt.png`:** `bulk_import_orders` with one row. In Claude the import finished with no failures. In ChatGPT the tool call returned an output-validation error and no order was created - a real bug, now fixed: ChatGPT can't show confirmation prompts, so the server answers with a plain "call again with confirmed: true" message, and that message had no `structuredContent` while `bulk_import_orders` declares an `outputSchema`, so the SDK rejected it. `src/confirm.ts` now marks that reply as an error result (`isError: true`), which skips output validation and is also the honest shape for "nothing done yet"; `test/confirm.test.ts` checks it. The same fix is in steps 17-21. `chatgpt.png` shows the failure from before the fix.
 
+**About the shared database (2026-12-04):** the Neon branch behind the shared Hyperdrive configs, `step-18-production` in the `learn-mcp-steps-07-13` project, only ever received additive migrations: `0001`-`0012` from the steps up to 18, plus `0013_billing` and `0014_tenant_stripe_customer` for step 20, which only add columns and indexes. No migration drops or changes anything an earlier step reads, so every step that shares it keeps working.
+
 ## Reflection
 
 - **What I learned:** I learned that an MCP server must enforce security independently of the AI model. Authentication alone is insufficient without authorization, tenant isolation, token validation, least-privilege permissions, and protection against prompt injection.

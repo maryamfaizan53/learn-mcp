@@ -192,6 +192,8 @@ The original `step-19-done` tag predates these fixes. Redeploy, then tag `step-1
 
 **Live test (2026-12-04), `claude.png` / `chatgpt.png`:** asked for the dashboard overview and the monthly sales chart. Claude rendered the KPI-card widget (revenue this month 622.94, 6 orders, average 128.34, top product Standing Desk) and the sales chart. ChatGPT rendered the same widgets, but with zeros: its sign-in landed in a different, empty company, which itself shows the tenant isolation working.
 
+**About the shared database (2026-12-04):** the Neon branch behind the shared Hyperdrive configs, `step-18-production` in the `learn-mcp-steps-07-13` project, only ever received additive migrations: `0001`-`0012` from the steps up to 18, plus `0013_billing` and `0014_tenant_stripe_customer` for step 20, which only add columns and indexes. No migration drops or changes anything an earlier step reads, so every step that shares it keeps working.
+
 ## Reflection
 
 - **What I learned:** I learned how intent-driven generative UI allows an AI agent to select and compose appropriate interfaces from approved components. Different business requests can produce tables, revenue charts, KPI cards, or interactive order forms.

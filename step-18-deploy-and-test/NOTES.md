@@ -162,6 +162,8 @@ Events checked on production the same day, through Claude Code's MCP connector (
 $24.99); the `order.created` event was not visible straight away but appeared about 20 seconds later,
 once the `learn-mcp-step-18-production-events` queue delivered its batch to the consumer.
 
+**About the shared database (2026-12-04):** the Neon branch behind the shared Hyperdrive configs, `step-18-production` in the `learn-mcp-steps-07-13` project, only ever received additive migrations: `0001`-`0012` from the steps up to 18, plus `0013_billing` and `0014_tenant_stripe_customer` for step 20, which only add columns and indexes. No migration drops or changes anything an earlier step reads, so every step that shares it keeps working.
+
 ## Reflection
 
 - **What I learned:** How to run a separate staging and production version of the same server, each with its own database branch and settings.

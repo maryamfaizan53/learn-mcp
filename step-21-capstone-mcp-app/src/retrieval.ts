@@ -159,6 +159,29 @@ export interface ProductMatch {
   similarity: number;
 }
 
+// Saves a product's description and its embedding together, in one
+// statement, so find_products can match it by meaning straight away.
+// Before this, only db/embed.ts wrote description embeddings, and only
+// for the fixed demo company - a real signed-in company's own products
+// never got one, so find_products always came back empty for them.
+// Matched by SKU (unique per company) or exact name; org_id is in the
+// WHERE clause as well as enforced by row-level security.
+export async function setProductDescription(
+  client: Client,
+  orgId: string,
+  product: string,
+  description: string,
+  embedding: number[],
+): Promise<{ sku: string; name: string } | null> {
+  const result = await client.query<{ sku: string; name: string }>(
+    `update products set description = $3, description_embedding = $4::vector
+     where org_id = $1 and (sku = $2 or name = $2)
+     returning sku, name`,
+    [orgId, product, description, toVectorLiteral(embedding)],
+  );
+  return result.rows[0] ?? null;
+}
+
 export async function findProducts(
   client: Client,
   orgId: string,

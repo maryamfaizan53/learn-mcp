@@ -157,6 +157,8 @@ Claude (import 1) and ChatGPT (import 2): two valid rows and two bad ones.
 
 **Live test (2026-12-04), `claude.png` / `chatgpt.png`:** imported a 3-row CSV with `bulk_import_orders`, then polled `get_import_status` until it finished. In both clients, 2 rows were imported and row 3 failed with a clear reason (no customer named "Nobody Real").
 
+**About the shared database (2026-12-04):** the Neon branch behind the shared Hyperdrive configs, `step-18-production` in the `learn-mcp-steps-07-13` project, only ever received additive migrations: `0001`-`0012` from the steps up to 18, plus `0013_billing` and `0014_tenant_stripe_customer` for step 20, which only add columns and indexes. No migration drops or changes anything an earlier step reads, so every step that shares it keeps working.
+
 ## Reflection
 
 - **What I learned:** I learned how queues handle bulk imports and background processing.

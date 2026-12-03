@@ -157,6 +157,8 @@ The original `step-17-done` tag predates these fixes. Redeploy, then tag `step-1
 
 **Live test (2026-12-04), `claude.png` / `chatgpt.png`:** asked which company I'm signed in to, my recent orders and the monthly sales summary. Both clients showed maryam's company (admin), the orders-table widget and the sales-summary widget.
 
+**About the shared database (2026-12-04):** the Neon branch behind the shared Hyperdrive configs, `step-18-production` in the `learn-mcp-steps-07-13` project, only ever received additive migrations: `0001`-`0012` from the steps up to 18, plus `0013_billing` and `0014_tenant_stripe_customer` for step 20, which only add columns and indexes. No migration drops or changes anything an earlier step reads, so every step that shares it keeps working.
+
 ## Reflection
 
 - **What I learned:** I learned the difference between traditional software testing and AI evaluations. A tool can function correctly at the code level while the AI still selects the wrong tool, passes incorrect arguments, or misinterprets the result.
