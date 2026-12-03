@@ -71,9 +71,14 @@ export async function getEvalAccessToken(baseURL: string): Promise<string> {
   });
   const location = authorizeResponse.headers.get("location");
   if (!location) {
+    // Show what came back instead of a redirect - an HTML sign-in or
+    // consent page, or a JSON error, each points at a different fix.
+    const contentType = authorizeResponse.headers.get("content-type") ?? "unknown";
+    const body = (await authorizeResponse.text()).replace(/\s+/g, " ").slice(0, 400);
     throw new Error(
-      `authorize did not redirect (status ${authorizeResponse.status}): ` +
-        "is the eval-client OAuth client registered in D1? See evals/README.md.",
+      `authorize did not redirect (status ${authorizeResponse.status}, ${contentType}): ` +
+        "is the eval-client OAuth client registered in D1? See evals/README.md.\n" +
+        `Response started with: ${body}`,
     );
   }
   const code = new URL(location, baseURL).searchParams.get("code");
