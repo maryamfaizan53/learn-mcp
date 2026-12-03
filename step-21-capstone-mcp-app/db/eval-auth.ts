@@ -69,7 +69,15 @@ export async function getEvalAccessToken(baseURL: string): Promise<string> {
     headers: { Cookie: sessionCookie },
     redirect: "manual",
   });
-  const location = authorizeResponse.headers.get("location");
+  // Better Auth answers with a 302 Location header inside the Workers test
+  // runtime, but to a plain HTTPS client like this script it sends the same
+  // redirect as JSON instead - {"redirect": true, "url": "...?code=..."} with
+  // status 200 (seen for real against the deployed step 21). Accept both.
+  let location = authorizeResponse.headers.get("location");
+  if (!location && (authorizeResponse.headers.get("content-type") ?? "").includes("application/json")) {
+    const json = (await authorizeResponse.clone().json()) as { redirect?: boolean; url?: string };
+    if (json.redirect && json.url) location = json.url;
+  }
   if (!location) {
     // Show what came back instead of a redirect - an HTML sign-in or
     // consent page, or a JSON error, each points at a different fix.
