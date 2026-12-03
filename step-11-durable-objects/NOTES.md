@@ -1,5 +1,8 @@
 # Step 11 notes — Durable Objects
 
+**Live MCP server:** https://learn-mcp-step-11.maryamfaizan-mcp.workers.dev/mcp
+
+
 ## What this step does
 
 Step 10's server, now with one Cloudflare Durable Object per

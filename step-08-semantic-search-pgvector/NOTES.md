@@ -194,3 +194,7 @@ Redeployed against the rebuilt `step-08` branch with new Hyperdrive configs
 
 Still to capture: readable `chatgpt.png` / `chatgpt-2.png`, the same two answers in claude.ai, and
 the project defence video link.
+
+**Server status (2026-12-03):** this step's two Hyperdrive configs were deleted to free slots for
+step 11 (Cloudflare's free plan allows 10 in total). The Worker and its Neon branch are untouched;
+recreate the two configs and redeploy to bring it back before grading.
