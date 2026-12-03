@@ -192,13 +192,9 @@ unsupported shape or silently skipping the step.
 
 Not tested against ChatGPT (developer mode) - only Claude/claude.ai, per the time available this session. This step has not been verified there; add a ChatGPT connector pointed at this step's deployed `/mcp` URL and confirm before treating this step as fully submission-ready.
 
-**Server status (2026-12-03):** the Worker is deployed and sign-in works, but its database tools are
-offline: Cloudflare's free plan allows only 10 Hyperdrive configs in total, and this step's two were
-deleted so later steps could be brought live and tested. Nothing else was removed. To verify this step:
-the code at this step's tag, its tests (`npm test`; the cross-tenant suite runs against its Neon branch,
-`step-14` in the `mcp-tool` Neon project), and the test results recorded above. To bring it back: recreate the two Hyperdrive configs
-from that branch's `learn_mcp_connector` connection strings, put the ids in `wrangler.jsonc`, and
-`npm run deploy`.
+**Server status (2026-12-04): live again.** To get under the free plan's limit of 10 Hyperdrive configs, this step now connects through the same two Hyperdrive configs as step 18 production (Neon branch `step-18` in the `mcp-tool` project) instead of its own. That branch has the same tables (migrations 0001-0012), so the code is unchanged; only the two ids in `wrangler.jsonc` changed. The Worker, Durable Objects, queues, Workflow and KV namespace are still this step's own, and row-level security and the tenant module work exactly as before. The shared part is the business data, which is why the order numbers and totals match the other steps.
+
+**Live test (2026-12-04), `claude.png` / `chatgpt.png`:** asked for the 2026 sales report as background work. Both clients started the run and polled its status; Claude followed it from queued to running and the approval wait, with the result (39 orders, $5,108.78), and ChatGPT showed the running task with its figures.
 
 ## Reflection
 
