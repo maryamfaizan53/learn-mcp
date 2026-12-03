@@ -71,4 +71,11 @@ and widget rendering are the two most likely places ChatGPT and Claude disagree.
 
 | Check | claude.ai/Desktop | ChatGPT | Notes |
 | --- | --- | --- | --- |
-| _(fill in as you test)_ | | | |
+| Environment tested | production (`learn-mcp-step-18-production`), 2026-12-03 | production, 2026-12-03 | both signed in to the same company (`EWD7…`) |
+| Sign-in | works | works | first attempt failed until `BETTER_AUTH_SECRET` was re-entered by pasting: piping it in from Windows PowerShell had changed the value |
+| Read-only tools (`list_my_companies`, settings, members) | pass | pass | same results |
+| `list_orders` table widget | renders inline ("Widget from learn-mcp-step-18") | renders inline ("Opened app") | both show 20 rows plus "More orders exist" |
+| `get_sales_summary` chart widget | renders inline | renders inline | same 12 monthly bars |
+| `answer_business_question` | pass | pass | largest order #41, $898.00 in both |
+| `start_sales_report` → `approve_report` | `get_report_status` stayed "running" and never showed "waiting for approval"; approving anyway finished the run as complete, approved and published | not captured in this run | to look at: the status tool may not report the wait-for-approval stage |
+| Draft order (`add_to_draft` → `submit_draft`) | pass: order #73, 2 × Desk Lamp, $49.98 | pass: December's total rose by the same $49.98 | |

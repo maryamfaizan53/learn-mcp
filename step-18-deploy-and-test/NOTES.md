@@ -149,3 +149,8 @@ The "code-only" production environment above is now real. `wrangler deploy --env
 
 Staging's Hyperdrive configs were freed earlier to make room under the 10-config limit, so staging's
 database tools are offline until its two configs are recreated.
+
+Tested on production in claude.ai and ChatGPT on 2026-12-03 with the cross-client test plan: both clients
+signed in, ran the read-only tools, rendered the orders table and sales-chart widgets, answered business
+questions, ran the report workflow and submitted a draft order. Screenshots: `claude.png` and `chatgpt.png`.
+The differences found are recorded in `CROSS_CLIENT_TEST_PLAN.md` under "Known differences".
