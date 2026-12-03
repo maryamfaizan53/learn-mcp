@@ -141,3 +141,14 @@ matching fingerprint) → `step-07` → … → `step-13`. This branch's parent 
 To bring the live server back, create Hyperdrive configs from this branch's
 `learn_mcp_connector` connection strings, put the new ids in `wrangler.jsonc`, and run
 `npm run deploy`.
+
+## Live testing after the rebuild (2026-12-03)
+
+Redeployed against the rebuilt `step-12` branch with new Hyperdrive configs; the deploy wired the Worker
+as both producer and consumer of `learn-mcp-step-12-order-imports`. The same 4-row CSV was imported in
+Claude (import 1) and ChatGPT (import 2): two valid rows and two bad ones.
+
+- `bulk_import_orders` returned an import ID straight away: the rows are processed in the background.
+- `get_import_status` first showed 0 rows done, then, after about a minute (the queue delivers in
+  batches), `finished: true` with **2 done and 2 failed**: row 3 "No customer named \"Nobody Real\""
+  and row 4 "No product named \"Flying Car\"". One bad row doesn't stop the others.
