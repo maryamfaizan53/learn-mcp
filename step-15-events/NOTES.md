@@ -2,6 +2,8 @@
 
 **Live MCP server:** https://learn-mcp-step-15.maryamfaizan-mcp.workers.dev/mcp
 
+**Defence video:** https://youtu.be/ExQAekXQUN8
+
 
 ## What this step does
 
@@ -205,4 +207,10 @@ Checked directly in the `step-15` Neon branch afterwards, not just from the chat
 So the full path works on the live server: tool → queue → consumer → `events` table →
 `list_recent_events`.
 
-Still to capture: the same three prompts in claude.ai (`claude.png`).
+**Then in claude.ai** (same company, `EWD7…`): `subscribe_events` switched the subscription to
+`order.created` only (Claude noted that `sales.threshold_reached` would no longer be delivered),
+`create_order` recorded order #75 (1 × Desk Lamp, $24.99), and `list_recent_events` returned three
+`order.created` events, newest first: #75 at 14:10:46 UTC, #74 at 13:56:35 UTC (the order ChatGPT
+created) and #73. Claude flagged #74 as "not created by me in this conversation", which is right: both
+clients act for the same company and share its events, and nothing from any other company appears.
+Screenshot: `claude.png`.
