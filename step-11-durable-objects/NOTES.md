@@ -100,10 +100,8 @@ free.
   Hyperdrive config to make room for step 11's enterprise one - step 6
   no longer has a working Hyperdrive binding as a result, a deliberate
   tradeoff given the account's cap, not an accident.
-- **Not yet done**: a real client round trip in Claude (building a
-  draft over several messages, submitting it, and triggering the rate
-  limit by calling a write tool more than 20 times in a minute) -
-  skipped for now under time pressure. To be recorded here once run.
+- **Done (2026-12-03)**: the draft round trip and the rate limit, both against the live server -
+  see "Rate limit triggered live" below.
 
 ## ChatGPT testing
 
@@ -128,3 +126,20 @@ matching fingerprint) → `step-07` → … → `step-13`. This branch's parent 
 To bring the live server back, create Hyperdrive configs from this branch's
 `learn_mcp_connector` connection strings, put the new ids in `wrangler.jsonc`, and run
 `npm run deploy`.
+
+## Rate limit triggered live (2026-12-03)
+
+Run through Claude Code's MCP connector against the deployed `learn-mcp-step-11` Worker, signed in
+as maryam's company (`EWD7…`), on that user's own private draft. One `clear_draft` and then 22
+`add_to_draft` calls sent at once, 23 write calls inside one minute against a limit of 20:
+
+- calls 1 to 20 (the clear plus 19 adds) succeeded;
+- calls 21, 22 and 23 were refused with "You've made too many write calls in the last minute
+  (limit: 20). Try again in 30 seconds." (then 29 seconds), a clear, recoverable error;
+- the draft held exactly 19 lines, one per successful add, so the retry-safe `add_to_draft`
+  (no doubled lines) held up under a burst too;
+- after the window passed, `clear_draft` emptied the test draft.
+
+Earlier the same day the draft was built over several messages and submitted in both Claude and
+ChatGPT (order #73: 2 × Desk Lamp and 3 × Notebook Pack, $78.48), which is where the doubled-line bug
+was found and fixed.
