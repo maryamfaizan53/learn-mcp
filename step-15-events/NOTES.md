@@ -217,6 +217,7 @@ Screenshot: `claude.png`.
 
 ## Reflection
 
-- **I learned that to create event in step 15**
-- **i goes smooth as the event created after 20 sec then give me the output i want**
-- **I'll learn that how to trigger order place events , on unique id**
+
+- **What I learned:** How my server can send events like a new order or a sales target being reached, and how a queue sends them in the background so creating an order isn't slowed down.
+- **What was hard, and how I got past it:** At first I couldn't see the event because it shows up around 20 seconds later. I waited, checked again with `list_recent_events` and in the database, and it was there.
+- **What I will learn next on my own:** How to stop the same event being saved twice when the queue sends a message again.

@@ -223,6 +223,6 @@ Same prompt in both: "Use the monthly-sales-review skill and our company playboo
 
 ## Reflection
 
-- **I learned to build playbooks , reviews in chart and workflows**
-- **at first the tool got crashed again and again then i fix a type then it works.**
-- **this is the most good mcp for the ecommerce websites and for tracking inventories , revnew as it has most compatible tools**
+- **What I learned:** How to send a company playbook as a skill over MCP, so the AI follows our own rules when it reviews sales and shows charts.
+- **What was hard, and how I got past it:** The tool kept crashing at first. I found a type mistake in my code, fixed it, and after that it ran fine. Neither Claude nor ChatGPT loads skills yet, so I wrote that down in my notes.
+- **What I will learn next on my own:** How to write better skill instructions, and test them again once the clients support skills.

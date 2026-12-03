@@ -164,6 +164,6 @@ once the `learn-mcp-step-18-production-events` queue delivered its batch to the 
 
 ## Reflection
 
-- **I learned to build tools of interactive ui**
-- **at first the tool got crashed again and again then i fix a type then it works.**
-- **this is the most good mcp for the ecommerce website as it has most compatible tools**
+- **What I learned:** How to run a separate staging and production version of the same server, each with its own database branch and settings.
+- **What was hard, and how I got past it:** Cloudflare's free plan only allows 10 Hyperdrive configs, so I had no room for production. I freed up slots from older steps and then deployed it.
+- **What I will learn next on my own:** Setting up GitHub Actions properly, so a deploy happens on its own after my tests pass.

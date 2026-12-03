@@ -210,8 +210,10 @@ tests pass. After redeploying, Claude created "Claude test" and listed all 3 not
 ones made from ChatGPT on the same account. Screenshot: `claude.png`.
 
 
+
+
 ## Reflection
 
-- **I learned how to add authentication in mcps:** ...
-- **it works well for me in chatgpt but not in claude:** ...
-- **it was a chached error , thats resolve now** ...
+- **What I learned:** How to put a real sign-in in front of my MCP server with Better Auth, and how each user's company decides which notes they can see.
+- **What was hard, and how I got past it:** It worked in ChatGPT but sign-in kept hanging in Claude. It turned out Better Auth was being reused between requests, so I made it build fresh on every request and then Claude worked too.
+- **What I will learn next on my own:** How OAuth tokens actually work under the hood, so I can debug sign-in problems faster.
