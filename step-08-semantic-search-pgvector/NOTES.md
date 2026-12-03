@@ -195,6 +195,14 @@ Redeployed against the rebuilt `step-08` branch with new Hyperdrive configs
 Still to capture: readable `chatgpt.png` / `chatgpt-2.png`, the same two answers in claude.ai, and
 the project defence video link.
 
-**Server status (2026-12-03):** this step's two Hyperdrive configs were deleted to free slots for
-step 11 (Cloudflare's free plan allows 10 in total). The Worker and its Neon branch are untouched;
-recreate the two configs and redeploy to bring it back before grading.
+**Server status (2026-12-03):** live again. Its Hyperdrive configs were deleted for a while to free
+slots under Cloudflare's 10-config limit, then recreated (`learn-mcp-step-08` and
+`learn-mcp-step-08-enterprise`, ids in `wrangler.jsonc`) and the Worker redeployed.
+
+Retested after the redeploy (2026-12-03), through Claude Code's MCP connector, signed in as a second
+"maryam's company" (`V47R8Pgk…`, a different company from the ChatGPT test above, with its own Sales
+Policy):
+
+- "Can a rep give a 15% discount on a $600 order?" → **cited**: Sales Policy line 1 (similarity 0.74,
+  up to 10% without approval) and line 2 (0.63, above 10% needs written manager approval).
+- "How many vacation days do employees get?" → **abstained**: no passages above the 0.55 threshold.
