@@ -154,3 +154,8 @@ Tested on production in claude.ai and ChatGPT on 2026-12-03 with the cross-clien
 signed in, ran the read-only tools, rendered the orders table and sales-chart widgets, answered business
 questions, ran the report workflow and submitted a draft order. Screenshots: `claude.png` and `chatgpt.png`.
 The differences found are recorded in `CROSS_CLIENT_TEST_PLAN.md` under "Known differences".
+
+Events checked on production the same day, through Claude Code's MCP connector (signed in as `EWD7…`):
+`list_recent_events` started empty; `create_order` recorded order #75 (1 × Desk Lamp, Priya Nair,
+$24.99); the `order.created` event was not visible straight away but appeared about 20 seconds later,
+once the `learn-mcp-step-18-production-events` queue delivered its batch to the consumer.
