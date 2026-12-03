@@ -183,7 +183,7 @@ Redeployed against the rebuilt `step-09` branch with new Hyperdrive configs
 
 Still to capture: the chart or table widget rendering in **claude.ai** (`claude.png`).
 
-**Server status (2026-12-04): live again.** To get under the free plan's limit of 10 Hyperdrive configs, this step now connects through the same two Hyperdrive configs as step 18 production (Neon branch `step-18` in the `mcp-tool` project) instead of its own. That branch holds every table this step needs plus the ones later steps added (which is why a schema listing now shows more tables), so the code is unchanged; only the Hyperdrive ids in `wrangler.jsonc` changed. The Worker is still this step's own, and row-level security works exactly as before. The shared part is the business data, which is why the order numbers and totals match the other steps.
+**Server status (2026-12-04): live again.** To get under the free plan's limit of 10 Hyperdrive configs, this step now connects through the same two Hyperdrive configs as step 18 production (Neon branch `step-18-production` in the `learn-mcp-steps-07-13` project) instead of its own. That branch holds every table this step needs plus the ones later steps added (which is why a schema listing now shows more tables), so the code is unchanged; only the Hyperdrive ids in `wrangler.jsonc` changed. The Worker is still this step's own, and row-level security works exactly as before. The shared part is the business data, which is why the order numbers and totals match the other steps.
 
 **Live test (2026-12-04), `claude.png` / `chatgpt.png`:** asked for my orders in a table and the monthly sales summary as a chart. Both clients rendered the MCP Apps widgets: the orders-table widget and the sales-summary bar chart.
 

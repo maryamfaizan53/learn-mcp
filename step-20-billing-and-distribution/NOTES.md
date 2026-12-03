@@ -138,13 +138,9 @@ needed to try again, which is the correct, expected behavior for a declined elic
 
 The original `step-20-done` tag predates these fixes. Redeploy, then tag `step-20-done-v2`.
 
-**Server status (2026-12-03):** the Worker is deployed and sign-in works, but its database tools are
-offline: Cloudflare's free plan allows only 10 Hyperdrive configs in total, and this step's two were
-deleted so later steps could be brought live and tested. Nothing else was removed. To verify this step:
-the code at this step's tag, its tests (`npm test`; the cross-tenant suite runs against its Neon branch,
-`step-20` in the `mcp-tool` Neon project), and the test results recorded above. To bring it back: recreate the two Hyperdrive configs
-from that branch's `learn_mcp_connector` connection strings, put the ids in `wrangler.jsonc`, and
-`npm run deploy`.
+**Server status (2026-12-04): live again.** To get under the free plan's limit of 10 Hyperdrive configs, this step now connects through the same two Hyperdrive configs as step 18 production (Neon branch `step-18-production` in the `learn-mcp-steps-07-13` project) instead of its own; only the two ids in `wrangler.jsonc` changed. That branch had every table up to `0012_events`, so this step's two billing migrations (`0013_billing`, `0014_tenant_stripe_customer`) were applied to it, in both its shared `neondb` and dedicated `enterprise_acme` databases, and recorded in `schema_migrations`. Both only add columns and indexes, so steps 6-19 on the same branch are unaffected. The Worker, its Durable Objects (including `CompanyUsage`), queues, Workflow, KV namespace and Stripe secrets are still this step's own.
+
+How it was found: after the switch every tool call failed with `column "plan" does not exist` (`wrangler tail`), because the migrations had first been applied to the wrong branch (`step-18` in `mcp-tool`, and then `step-15`) - the Hyperdrive config's name says "step 18", but the branch it connects to is `step-18-production` in the other Neon project. Those two branches kept the extra, unused billing columns; they are additive and harmless. Checked live afterwards: `get_my_plan` returns plan `free`, 17 / 100 calls, period 2026-12.
 
 ## Reflection
 
