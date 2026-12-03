@@ -1,5 +1,9 @@
 # Step 4 notes — auth with Better Auth + D1
 
+**Live MCP server:** https://learn-mcp-step-04.maryamfaizan-mcp.workers.dev/mcp
+
+**Defence video:** https://youtu.be/iNSBvUWRazU
+
 ## What this step does
 
 The step 2/3 notes server now sits behind sign-in. A caller authenticates with
@@ -188,3 +192,12 @@ name with instructions to generate one via `openssl rand -base64 32`.
   script or URL — no reflected-XSS path found. The one D1 query keyed by
   caller input (`list_company_members`) uses a parameterized `.bind()` call,
   not string interpolation.
+
+## Retested on 2026-12-03
+
+Connecting failed in both clients. `wrangler tail` showed the token step failing with Better Auth's
+"Failed to decrypt private key": the key that signs access tokens is stored in the shared
+`learn-mcp-step-04-auth` D1 database, locked with `BETTER_AUTH_SECRET`, and this Worker's copy of
+the secret no longer matched. Setting it again (pasted, not piped, so no stray line ending got in)
+fixed it. In ChatGPT, `create_note` saved "maryam's day" and returned its id. Screenshot:
+`chatgpt.png`. Claude still fails to connect; see "Not yet done".
