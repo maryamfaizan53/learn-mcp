@@ -279,10 +279,10 @@
       // then `wrangler deploy --env production`, once two Hyperdrive
       // slots are free (e.g. retiring an earlier step for real).
       "hyperdrive": [
-        { "binding": "HYPERDRIVE", "id": "REPLACE_WITH_STEP18_PRODUCTION_SHARED_HYPERDRIVE_ID" },
-        { "binding": "HYPERDRIVE_ENTERPRISE", "id": "REPLACE_WITH_STEP18_PRODUCTION_ENTERPRISE_HYPERDRIVE_ID" }
+        { "binding": "HYPERDRIVE", "id": "9e29a43324484be98a29a8eb845ce357" },
+        { "binding": "HYPERDRIVE_ENTERPRISE", "id": "5d7297dae39e4f20966a2c8ee4b6c701" }
       ],
-      "kv_namespaces": [{ "binding": "SETTINGS_CACHE", "id": "REPLACE_WITH_STEP18_PRODUCTION_SETTINGS_KV_ID" }],
+      "kv_namespaces": [{ "binding": "SETTINGS_CACHE", "id": "e0ebb8723f3f4b59955d8238c925378f" }],
       "queues": {
         "producers": [
           { "queue": "learn-mcp-step-18-production-order-imports", "binding": "ORDER_IMPORTS" },

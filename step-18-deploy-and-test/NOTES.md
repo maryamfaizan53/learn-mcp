@@ -1,5 +1,8 @@
 # Step 18 notes: Deploying and Testing on claude.ai, Claude Desktop and ChatGPT
 
+**Live MCP server (production):** https://learn-mcp-step-18-production.maryamfaizan-mcp.workers.dev/mcp
+
+
 ## Scope decided with the student up front
 
 - **No custom domain.** No real domain was available, so staging and production both use
@@ -127,3 +130,22 @@ at the end) — step 18 is the natural point that pass is due, but it has not ha
   policy passages.
 
 The original `step-18-done` tag predates these fixes. Redeploy, then tag `step-18-done-v2`.
+
+## Production deployed (2026-12-03)
+
+The "code-only" production environment above is now real. `wrangler deploy --env production` deployed
+`learn-mcp-step-18-production` with its own resources, none shared with staging:
+
+- **Database:** its own Neon branch, `step-18-production` (in the `learn-mcp-steps-07-13` project, since
+  `mcp-tool` is at the free plan's 10-branch limit). It's a copy of the step-13 schema plus `0012_events`,
+  and its columns, policies, indexes and row-level security match the `step-18` branch exactly.
+  Checked as `learn_mcp_connector`: no tenant set → 0 orders; as one company → its own 36, 0 from others.
+- **Hyperdrive:** `learn-mcp-step-18-production` and `learn-mcp-step-18-production-enterprise`.
+- **KV:** `learn-mcp-step-18-production-settings`.
+- **Queues:** `learn-mcp-step-18-production-order-imports` and `-events`, each with a dead-letter queue.
+- **Workflow:** `learn-mcp-step-18-production-generate-sales-report`.
+- **Secrets:** `BETTER_AUTH_SECRET` (the same one every step uses, since they share the D1 sign-in
+  database) and a fresh `REQUEST_STATE_HMAC_KEY` that belongs to production only.
+
+Staging's Hyperdrive configs were freed earlier to make room under the 10-config limit, so staging's
+database tools are offline until its two configs are recreated.
