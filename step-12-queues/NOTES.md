@@ -1,5 +1,8 @@
 # Step 12 notes — Background Work with Queues
 
+**Live MCP server:** https://learn-mcp-step-12.maryamfaizan-mcp.workers.dev/mcp
+
+
 ## What this step does
 
 Step 11's server, now with a `bulk_import_orders` tool that accepts
