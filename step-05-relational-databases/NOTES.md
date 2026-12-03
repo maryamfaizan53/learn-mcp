@@ -202,3 +202,9 @@ SQL, nothing Worker-specific.
 
 - SSO (the step's optional last prompt, carried over as optional from
   step 4) - not attempted.
+
+## Reflection
+
+- **What I learned:** I learned how AI can interact with a relational database and answer business questions without manually writing SQL.
+- **What was hard, and how I got past it:** Understanding database relationships was difficult, but exploring the schema and testing revenue queries helped me.
+- **What I will learn next on my own:** SQL queries and database normalization.

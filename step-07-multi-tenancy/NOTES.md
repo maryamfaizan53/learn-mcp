@@ -164,3 +164,9 @@ Still to capture: User A's orders in claude.ai (`claude.png`) and User B in Chat
 **Server status (2026-12-03):** this step's two Hyperdrive configs were deleted to free slots for
 step 12 (Cloudflare's free plan allows 10 in total). The Worker and its Neon branch are untouched;
 recreate the two configs and redeploy to bring it back before grading.
+
+## Reflection
+
+- **What I learned:** I learned how multi-tenancy keeps each company's data separate and secure.
+- **What was hard, and how I got past it:** Understanding tenant isolation was confusing, but checking company IDs, settings, and orders helped me understand it.
+- **What I will learn next on my own:** OAuth and role-based access control.

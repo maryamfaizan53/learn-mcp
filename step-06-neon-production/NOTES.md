@@ -252,3 +252,9 @@ the code at this step's tag, its tests (`npm test`; the cross-tenant suite runs 
 `step-06` in the `mcp-tool` Neon project), and the test results recorded above. To bring it back: recreate the two Hyperdrive configs
 from that branch's `learn_mcp_connector` connection strings, put the ids in `wrangler.jsonc`, and
 `npm run deploy`.
+
+## Reflection
+
+- **What I learned:** I learned how to work with a production database, filter orders, and create new orders through MCP.
+- **What was hard, and how I got past it:** I faced connection issues, so I reconnected the connector and tested each tool separately.
+- **What I will learn next on my own:** Database connection management and error handling.

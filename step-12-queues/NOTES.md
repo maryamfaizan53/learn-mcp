@@ -160,3 +160,9 @@ the code at this step's tag, its tests (`npm test`; the cross-tenant suite runs 
 `step-12` in the `learn-mcp-steps-07-13` Neon project), and the test results recorded above. To bring it back: recreate the two Hyperdrive configs
 from that branch's `learn_mcp_connector` connection strings, put the ids in `wrangler.jsonc`, and
 `npm run deploy`.
+
+## Reflection
+
+- **What I learned:** I learned how queues handle bulk imports and background processing.
+- **What was hard, and how I got past it:** Understanding how invalid records are handled was challenging, so I tested a CSV containing both valid and invalid entries and checked its import status.
+- **What I will learn next on my own:** Queue retries, background jobs, and failure handling.

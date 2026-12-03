@@ -213,3 +213,9 @@ Screenshot `chatgpt.png`: ChatGPT asking "how many vacation days do employees ge
 server; `search_sales_policy` returned 0 passages with `abstained: true`, and ChatGPT said plainly that
 the Sales Policy doesn't cover it instead of guessing. Still to capture: the cited-answer screenshot in
 ChatGPT and both screenshots in claude.ai.
+
+## Reflection
+
+- **What I learned:** I learned how semantic search helps AI answer questions from company documents with citations.
+- **What was hard, and how I got past it:** I wanted to understand whether AI would make up an answer, so I tested both relevant and unrelated policy questions.
+- **What I will learn next on my own:** Embeddings, pgvector, and RAG.

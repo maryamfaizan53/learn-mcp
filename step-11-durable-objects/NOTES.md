@@ -147,3 +147,9 @@ was found and fixed.
 **Server status (2026-12-03):** after the tests above, this step's two Hyperdrive configs were deleted
 to free slots for step 15 (Cloudflare's free plan allows 10 in total). The Worker and its Neon branch
 are untouched; recreate the two configs and redeploy to bring it back before grading.
+
+## Reflection
+
+- **What I learned:** I learned how Durable Objects help maintain state across multiple tool calls, such as building an order draft.
+- **What was hard, and how I got past it:** Managing product quantities in the draft was tricky, so I practiced clearing, rebuilding, and verifying the draft.
+- **What I will learn next on my own:** State management and preventing duplicate transactions.

@@ -80,3 +80,9 @@ Tested for real against the deployed `learn-mcp-step-01` Worker, in both clients
 
 Screenshots of both runs are saved in `screenshots/` in this folder
 (`chatgpt-greet.png`, `claude-greet.png`) for the submission form.
+
+## Reflection
+
+- **What I learned:** I learned how to connect an MCP server with ChatGPT and execute simple tools.
+- **What was hard, and how I got past it:** Understanding how ChatGPT calls external tools was confusing at first, but testing the greeting and time tools made it clearer.
+- **What I will learn next on my own:** How AI selects the right MCP tool.

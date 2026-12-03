@@ -190,3 +190,9 @@ the code at this step's tag, its tests (`npm test`; the cross-tenant suite runs 
 `step-09` in the `learn-mcp-steps-07-13` Neon project), and the test results recorded above. To bring it back: recreate the two Hyperdrive configs
 from that branch's `learn_mcp_connector` connection strings, put the ids in `wrangler.jsonc`, and
 `npm run deploy`.
+
+## Reflection
+
+- **What I learned:** I learned how MCP can display business data through interactive tables and charts.
+- **What was hard, and how I got past it:** My sales data was initially empty, so I checked the orders and tried creating new ones.
+- **What I will learn next on my own:** Building interactive dashboards using MCP Apps.

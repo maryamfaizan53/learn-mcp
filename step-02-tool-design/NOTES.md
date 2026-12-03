@@ -92,3 +92,9 @@ full text of that note"):
   correctly distinguished), and the full text of the new note came back as exactly "buy groceries".
 - **Claude** (custom connector): the same three-tool sequence, same result - new note created,
   listed among the existing notes, full text verified to match.
+
+## Reflection
+
+- **What I learned:** I learned how to create, list, and retrieve notes using MCP tools.
+- **What was hard, and how I got past it:** Understanding how multiple tools work together was tricky, so I tested them one by one.
+- **What I will learn next on my own:** How to design better tool descriptions and prevent duplicate records.
