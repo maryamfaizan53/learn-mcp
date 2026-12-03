@@ -155,19 +155,24 @@ function buildAuth() {
   return auth;
 }
 
-let cachedAuth: ReturnType<typeof buildAuth> | undefined;
-
 // Building the Better Auth instance at module scope crashes under workerd:
 // `new ZodLazy(...)` (deep inside zod's own code, triggered by this plugin
 // stack) throws "ZodLazy is not a constructor" specifically during the
 // Worker's global-scope module evaluation. The exact same plugins build
 // fine when constructed inside a request's execution context instead -
 // confirmed with a minimal reproduction that isolated just this plugin
-// stack. So this is built lazily, on first use inside an actual request,
-// and cached per isolate (not per request - nothing here holds
-// request-specific state, same as the McpServer factory in index.ts holds
-// no module-scope request state despite being built once at import time).
+// stack. So this is built lazily, inside the request that uses it.
+//
+// Built fresh for every request, not cached per isolate. It used to be
+// cached, on the assumption that it held no request-specific state - but
+// cimd() keeps an in-flight map of client-metadata fetches, so a second
+// request for the same client waited on a promise the first request
+// created. Found live on 2026-12-03: Claude's sign-in failed every time
+// with "This promise was created by a request that has since ended", once
+// one request had ended mid-fetch and stranded its promise in that map.
+// Workers forbid settling a promise from a different request, so a shared
+// instance can wedge sign-in for every later Claude connection in that
+// isolate. A per-request instance can't leak anything between requests.
 export function getAuth() {
-  if (!cachedAuth) cachedAuth = buildAuth();
-  return cachedAuth;
+  return buildAuth();
 }
