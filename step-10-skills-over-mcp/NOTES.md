@@ -2,6 +2,8 @@
 
 **Live MCP server:** https://learn-mcp-step-10.maryamfaizan-mcp.workers.dev/mcp
 
+**Defence video:** https://youtu.be/7FFyxTL_30g
+
 
 ## What this step does
 
@@ -209,3 +211,18 @@ tools even where the skill isn't.
 figures it listed (and that the server returned) add up to $4,983.83. The server's data was right; the
 client's own arithmetic was $500 off. Totals a model computes itself should be checked against the
 server's numbers.
+
+## Skills support, retested in both clients (2026-12-03)
+
+Same prompt in both: "Use the monthly-sales-review skill and our company playbook to review our 2026 monthly sales."
+
+- **claude.ai** (`claude.png`): Claude checked its skills and found no `monthly-sales-review` skill, and the connector offered no way to read the playbook back. It refused to invent a target and listed the 12 months instead (Jan, Feb, Apr, Aug and Oct lowest).
+- **ChatGPT** (`chatgpt-2.png`): the skills were not exposed in its skill catalog either. It produced the right review (7/12 met the target, 5 problem months: Jan, Feb, Apr, Aug, Oct; total $4,983.83) only because the $400 and $150 rules were still in the conversation, not by reading the stored playbook.
+
+**Support status:** neither client loads MCP skills yet. **Gap found:** the company playbook can only be read through the `company-playbook` skill, so in clients without skills support there is no fallback to read it. A read-only `get_company_playbook` tool would close this.
+
+## Reflection
+
+- **I learned to build playbooks , reviews in chart and workflows**
+- **at first the tool got crashed again and again then i fix a type then it works.**
+- **this is the most good mcp for the ecommerce websites and for tracking inventories , revnew as it has most compatible tools**
