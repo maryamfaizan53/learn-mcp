@@ -160,3 +160,7 @@ window or reconnecting the connector.
 
 Screenshots: `chatgpt.png` (User A in ChatGPT), `claude-2.png` (User B in Claude).
 Still to capture: User A's orders in claude.ai (`claude.png`) and User B in ChatGPT.
+
+**Server status (2026-12-03):** this step's two Hyperdrive configs were deleted to free slots for
+step 12 (Cloudflare's free plan allows 10 in total). The Worker and its Neon branch are untouched;
+recreate the two configs and redeploy to bring it back before grading.

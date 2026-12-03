@@ -44,3 +44,25 @@ describe("UserState naming: company + user, never user alone", () => {
     await getUserStateStub(ctxA).clearDraft();
   });
 });
+
+describe("add_to_draft: a retried request adds its line only once", () => {
+  it("the same request delivered twice appends one line, not two", async () => {
+    const stub = getUserStateStub(ctxFor("company-a", "retry-user"));
+    await stub.clearDraft();
+    const key = `7:${JSON.stringify({ item: { productName: "Desk Lamp", quantity: 2 } })}`;
+    await stub.addToDraft({ item: { productName: "Desk Lamp", quantity: 2 } }, key);
+    const afterRetry = await stub.addToDraft({ item: { productName: "Desk Lamp", quantity: 2 } }, key);
+    expect(afterRetry.items).toHaveLength(1);
+    await stub.clearDraft();
+  });
+
+  it("a new request for the same item (new id) is still appended", async () => {
+    const stub = getUserStateStub(ctxFor("company-a", "repeat-user"));
+    await stub.clearDraft();
+    const args = JSON.stringify({ item: { productName: "USB Cable", quantity: 1 } });
+    await stub.addToDraft({ item: { productName: "USB Cable", quantity: 1 } }, `1:${args}`);
+    const second = await stub.addToDraft({ item: { productName: "USB Cable", quantity: 1 } }, `2:${args}`);
+    expect(second.items).toHaveLength(2);
+    await stub.clearDraft();
+  });
+});
