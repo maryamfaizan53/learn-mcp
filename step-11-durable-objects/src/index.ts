@@ -666,11 +666,15 @@ function createServer(): McpServer {
       },
       outputSchema: DRAFT_OUTPUT_SCHEMA,
     },
-    async ({ customerName, orderDate, item }) => {
+    async ({ customerName, orderDate, item }, mcpCtx) => {
       const ctx = getTenantContext();
       const rateLimited = await enforceRateLimit(ctx);
       if (rateLimited) return rateLimited;
-      const draft = await getUserStateStub(ctx).addToDraft({ customerName, orderDate, item });
+      // The JSON-RPC id plus the exact arguments: a retried delivery of the
+      // same request carries both unchanged, while a genuinely new call to
+      // add the same item gets a new id and is appended as normal.
+      const requestKey = `${String(mcpCtx.mcpReq.id)}:${JSON.stringify({ customerName, orderDate, item })}`;
+      const draft = await getUserStateStub(ctx).addToDraft({ customerName, orderDate, item }, requestKey);
       return {
         content: [
           {
