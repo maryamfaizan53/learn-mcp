@@ -2,6 +2,8 @@
 
 **Live MCP server (production):** https://learn-mcp-step-18-production.maryamfaizan-mcp.workers.dev/mcp
 
+**Defence video:** https://youtu.be/c8ne42O0aC0
+
 
 ## Scope decided with the student up front
 
@@ -159,3 +161,9 @@ Events checked on production the same day, through Claude Code's MCP connector (
 `list_recent_events` started empty; `create_order` recorded order #75 (1 × Desk Lamp, Priya Nair,
 $24.99); the `order.created` event was not visible straight away but appeared about 20 seconds later,
 once the `learn-mcp-step-18-production-events` queue delivered its batch to the consumer.
+
+## Reflection
+
+- **I learned to build tools of interactive ui**
+- **at first the tool got crashed again and again then i fix a type then it works.**
+- **this is the most good mcp for the ecommerce website as it has most compatible tools**
