@@ -142,6 +142,8 @@ The original `step-20-done` tag predates these fixes. Redeploy, then tag `step-2
 
 How it was found: after the switch every tool call failed with `column "plan" does not exist` (`wrangler tail`), because the migrations had first been applied to the wrong branch (`step-18` in `mcp-tool`, and then `step-15`) - the Hyperdrive config's name says "step 18", but the branch it connects to is `step-18-production` in the other Neon project. Those two branches kept the extra, unused billing columns; they are additive and harmless. Checked live afterwards: `get_my_plan` returns plan `free`, 17 / 100 calls, period 2026-12.
 
+**Live test (2026-12-04), `claude.png` / `chatgpt.png`:** in Claude, `get_my_plan` showed the KPI-card widget (plan free, 18 / 100 calls, 2026-12). Asking to upgrade to Pro started `upgrade_plan`, which asks before opening Stripe Checkout (test mode); the first prompt timed out unanswered in the chat, the checkout was then completed, and `get_my_plan` afterwards showed plan pro, 20 / 2000 calls - the plan changed only once Stripe's webhook confirmed payment, as designed. In ChatGPT, on Pro, asking to upgrade started a Pro -> Team checkout ($99/month, test mode); after completing it, `get_my_plan` showed plan team, 23 / 10000 calls.
+
 ## Reflection
 
 - **What I learned:** I learned how an MCP application can become a commercial SaaS product through subscription plans, usage tracking, plan-based permissions, and Stripe integration. I understood that billing and usage restrictions must be enforced by the server rather than the AI model.
