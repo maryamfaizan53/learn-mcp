@@ -214,3 +214,9 @@ So the full path works on the live server: tool → queue → consumer → `even
 created) and #73. Claude flagged #74 as "not created by me in this conversation", which is right: both
 clients act for the same company and share its events, and nothing from any other company appears.
 Screenshot: `claude.png`.
+
+## Reflection
+
+- **I learned that to create event in step 15**
+- **i goes smooth as the event created after 20 sec then give me the output i want**
+- **I'll learn that how to trigger order place events , on unique id**
