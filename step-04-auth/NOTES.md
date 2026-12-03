@@ -119,11 +119,8 @@ forget to swap it back before deploying again.
 
 ## Not yet done
 
-- Claude (claude.ai) connector: blocked by an account-side "a connector with
-  this URL already exists in your organization" issue that doesn't show the
-  connector anywhere in the UI. This looks like a claude.ai account-state
-  inconsistency, not a bug in this server — ChatGPT was used as the proof of
-  concept instead. Worth retrying later or asking Anthropic support.
+- ~~Claude (claude.ai) connector~~ **Fixed 2026-12-03** - see "Retested on 2026-12-03" below. The
+  real cause was in this server, not the claude.ai account.
 - SSO (the step's optional last prompt) — not attempted.
 
 ## Security review
@@ -200,4 +197,14 @@ Connecting failed in both clients. `wrangler tail` showed the token step failing
 `learn-mcp-step-04-auth` D1 database, locked with `BETTER_AUTH_SECRET`, and this Worker's copy of
 the secret no longer matched. Setting it again (pasted, not piped, so no stray line ending got in)
 fixed it. In ChatGPT, `create_note` saved "maryam's day" and returned its id. Screenshot:
-`chatgpt.png`. Claude still fails to connect; see "Not yet done".
+`chatgpt.png`.
+
+Claude still failed after that. `wrangler tail` showed every Claude authorize failing with "This
+promise was created by a request that has since ended". Claude signs in with a client metadata
+document (CIMD), and `cimd()` keeps an in-flight map of metadata fetches inside the Better Auth
+instance, which `getAuth()` cached per isolate. One request ended mid-fetch, stranding its promise in
+that map, and Workers refuse to settle a promise from a different request, so every later Claude
+sign-in in that isolate hung on it. ChatGPT escaped only because its metadata was already cached.
+`getAuth()` now builds Better Auth per request (`src/auth.ts`), so nothing crosses requests; all 8
+tests pass. After redeploying, Claude created "Claude test" and listed all 3 notes, including the
+ones made from ChatGPT on the same account. Screenshot: `claude.png`.
