@@ -1,5 +1,8 @@
 # Step 15 notes — Events
 
+**Live MCP server:** https://learn-mcp-step-15.maryamfaizan-mcp.workers.dev/mcp
+
+
 ## What this step does
 
 Step 14's server, now emitting two domain events - `order.created`

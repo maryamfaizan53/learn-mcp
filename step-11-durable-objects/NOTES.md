@@ -143,3 +143,7 @@ as maryam's company (`EWD7…`), on that user's own private draft. One `clear_dr
 Earlier the same day the draft was built over several messages and submitted in both Claude and
 ChatGPT (order #73: 2 × Desk Lamp and 3 × Notebook Pack, $78.48), which is where the doubled-line bug
 was found and fixed.
+
+**Server status (2026-12-03):** after the tests above, this step's two Hyperdrive configs were deleted
+to free slots for step 15 (Cloudflare's free plan allows 10 in total). The Worker and its Neon branch
+are untouched; recreate the two configs and redeploy to bring it back before grading.
