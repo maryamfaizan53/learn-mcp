@@ -226,7 +226,7 @@ describe("list_company_members", () => {
   it("lets an admin list their company's members", async () => {
     const token = await createSignedInUser("own-admin@example.com", "Own Admin");
     const result = await callTool(token, "list_company_members", {});
-    const rows = (result.result?.structuredContent as { rows: Array<{ email: string }> }).rows;
+    const rows = (result.result?.structuredContent as { members: Array<{ email: string }> }).members;
     expect(rows).toHaveLength(1);
     expect(rows[0]?.email).toBe("own-admin@example.com");
   });

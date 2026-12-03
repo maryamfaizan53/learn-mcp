@@ -36,27 +36,70 @@ if (databaseUrls.length === 0) {
   process.exit(1);
 }
 
-// Splitting a migration file into individual statements on top-level `;`
-// is a simplification: it would still break on a dollar-quoted function
-// body or a string literal containing a semicolon. None of this course's
-// migrations need either, so it's not worth a real SQL parser here - but
-// it's the reason to keep migrations to plain DDL and simple DML. Line
-// comments are stripped first, though, since a semicolon inside one
-// (explaining *why* a statement does something) is fair game and
-// shouldn't fracture the statement after it.
-function splitStatements(sqlText: string): string[] {
-  const withoutLineComments = sqlText
-    .split("\n")
-    .map((line) => {
-      const commentStart = line.indexOf("--");
-      return commentStart === -1 ? line : line.slice(0, commentStart);
-    })
-    .join("\n");
-
-  return withoutLineComments
-    .split(";")
-    .map((statement) => statement.trim())
-    .filter((statement) => statement.length > 0);
+// Splits a migration file into statements on top-level `;` only. A `;`
+// inside a dollar-quoted body ($$ ... $$ or $tag$ ... $tag$) or a
+// single-quoted string literal is part of that statement, not the end of
+// it. The first version split on every `;`, which cut 0004's `do $$ ...
+// end $$` block in half: on a fresh database `npm run migrate` failed with
+// "unterminated dollar-quoted string", row-level security was never
+// applied, and every test that relies on it failed. Line comments are
+// stripped first (outside strings), since a `;` inside one is fair game.
+export function splitStatements(sqlText: string): string[] {
+  const statements: string[] = [];
+  let current = "";
+  let dollarTag: string | null = null;
+  let inString = false;
+  let i = 0;
+  while (i < sqlText.length) {
+    const rest = sqlText.slice(i);
+    if (dollarTag) {
+      if (rest.startsWith(dollarTag)) {
+        current += dollarTag;
+        i += dollarTag.length;
+        dollarTag = null;
+      } else {
+        current += sqlText[i++];
+      }
+      continue;
+    }
+    if (inString) {
+      // '' is an escaped quote inside a string, not its end.
+      if (rest.startsWith("''")) {
+        current += "''";
+        i += 2;
+      } else {
+        if (sqlText[i] === "'") inString = false;
+        current += sqlText[i++];
+      }
+      continue;
+    }
+    if (rest.startsWith("--")) {
+      const end = sqlText.indexOf("\n", i);
+      i = end === -1 ? sqlText.length : end;
+      continue;
+    }
+    const tag = /^\$[A-Za-z_]*\$/.exec(rest);
+    if (tag) {
+      dollarTag = tag[0];
+      current += dollarTag;
+      i += dollarTag.length;
+      continue;
+    }
+    if (sqlText[i] === "'") {
+      inString = true;
+      current += sqlText[i++];
+      continue;
+    }
+    if (sqlText[i] === ";") {
+      statements.push(current);
+      current = "";
+      i++;
+      continue;
+    }
+    current += sqlText[i++];
+  }
+  statements.push(current);
+  return statements.map((statement) => statement.trim()).filter((statement) => statement.length > 0);
 }
 
 async function migrateOne(databaseUrl: string): Promise<void> {

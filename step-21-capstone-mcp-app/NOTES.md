@@ -247,10 +247,25 @@ not a spreadsheet), not for raw compute.
   classmate playing one, neither of which this sandbox has access to.
 - **No automated CI/CD was rebuilt for this step** - step 18's own workflow pattern would apply the
   same way, but wasn't re-created here given the scope already covered elsewhere in this step.
-- **The test suite's known pre-existing flakiness** (documented in every step from 19 onward: a
-  "Connection terminated unexpectedly" error under the local pg-over-Hyperdrive-bypass socket,
-  confirmed to predate every one of these steps) shows up here too, at the same rate (roughly 3 of
-  40 tests, all the same error) - not a new issue, not re-chased to a root cause here either.
+- **The failing tests were not flakiness - fixed on 2026-12-04, all 44 pass.** These were earlier written
+  off as "known pre-existing flakiness". Running the full suite against a fresh local Postgres (all
+  migrations applied with `npm run migrate`, the connector role without `BYPASSRLS`) showed three
+  real causes:
+  1. **`db/migrate.ts` split SQL on every `;`**, which cut migration 0004's `do $$ ... end $$` block in
+     half ("unterminated dollar-quoted string"). On a fresh database row-level security was never
+     applied, so every test that relies on it failed. The splitter now ignores `;` inside dollar-quoted
+     bodies, string literals and comments.
+  2. **Migration 0004 itself had a PL/pgSQL syntax error** (`foreach t in array [ ... ]` instead of
+     `foreach t in array array[ ... ]`). Production was never affected - its migrations were applied
+     through the Neon connector, and all 11 tenant tables there have RLS forced with a
+     `tenant_isolation` policy (checked 2026-12-04) - but a fresh setup could not run it.
+  3. **Every database call left an unhandled rejection behind** ("This socket has been closed", 32 per
+     full run, the errors that looked random). After `client.end()`, the Cloudflare socket's read loop
+     reports the closed socket and pg re-emits it as an `error` event on the `Client`; with no listener,
+     that throws. `src/db.ts` now listens for it: ignored once the client is ended, logged otherwise.
+  4. **One stale test**: `list_company_members` returns `{ members: [...] }` (its own `outputSchema`),
+     but `test/auth.test.ts` read `.rows`. The test now reads `.members`.
+  Result: 9 test files, 44 tests, 0 errors, on three runs in a row.
 - **`db/embed.ts`'s demo-company product-description step has nothing to update yet** - it embeds
   descriptions onto products named "Lug nuts (box of 20)" etc. in the `demo-company` org, but
   nothing seeds that specific org's own products first (only `db/seed-my-company.ts`, which
@@ -280,8 +295,8 @@ instead of trying to open it interactively. Verified with `npx tsc --noEmit` and
   table and the eval set both referenced `remove_member` as if it existed, but the index.ts
   rewrite never actually added it. Ported both tools from step 20 unchanged (same admin check,
   same step-16 confirmation before `remove_member` runs, same re-check-on-every-request
-  isolation) - confirmed by a fresh `tsc --noEmit` and a full test run (still 30/40, same
-  pre-existing flakiness, no new failures).
+  isolation) - confirmed by a fresh `tsc --noEmit` and a full test run (at the time 30/40; the
+  remaining failures were real bugs, fixed later - see "The failing tests were not flakiness" above).
 - **The evaluation set now has the full 25 prompts** this step's own script asks for, covering
   the draft flow end to end (`add_to_draft`/`view_draft`/`submit_draft`/`clear_draft`) and the
   admin-only tools (`update_company_settings`, `remove_member`) that weren't exercised before.

@@ -7,7 +7,7 @@ do $$
 declare
   t text;
 begin
-  foreach t in array [
+  foreach t in array array[
     'categories', 'suppliers', 'products', 'company_settings',
     'stock_movements', 'purchase_orders', 'purchase_order_items'
   ]

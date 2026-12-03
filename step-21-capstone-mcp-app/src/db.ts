@@ -30,11 +30,24 @@ declare global {
 async function withClient<T>(binding: Hyperdrive, fn: (client: Client) => Promise<T>): Promise<T> {
   return tracing.startActiveSpan("neon.query", async (span) => {
     const client = new Client({ connectionString: binding.connectionString });
+    // After client.end(), pg-cloudflare's read loop wakes on the closed
+    // socket and reports "This socket has been closed", which pg re-emits
+    // as an 'error' event on this Client. With no listener, an 'error'
+    // event throws, so every finished request left an unhandled rejection
+    // behind (the "flaky" errors in the test runs, 32 per full run).
+    // Expected once we've ended the client, so ignored then; any error
+    // while the client is still in use is logged, and a failing query
+    // still rejects its own promise either way.
+    let ended = false;
+    client.on("error", (error) => {
+      if (!ended) console.error("neon client error", error);
+    });
     await client.connect();
     try {
       return await fn(client);
     } finally {
       span.setAttribute("neon.database", binding.database);
+      ended = true;
       await client.end();
     }
   });
