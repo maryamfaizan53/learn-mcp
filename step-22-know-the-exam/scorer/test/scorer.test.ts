@@ -50,6 +50,11 @@ describe("parseAnswerFile", () => {
     expect(() => parseAnswerFile("01: 1 B, 1 C")).toThrow(/question 1/);
   });
 
+  it("accepts the exam-preparation steps 22 to 24, and rejects a step after 24", () => {
+    expect(parseAnswerFile("24: 1 A").get(24)).toEqual(new Map([[1, "A"]]));
+    expect(() => parseAnswerFile("25: 1 A")).toThrow(/01 to 24/);
+  });
+
   it("rejects the same step on two lines", () => {
     expect(() => parseAnswerFile("01: 1 B\n01: 2 C")).toThrow(/line 2/);
   });

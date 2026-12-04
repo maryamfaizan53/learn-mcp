@@ -10,7 +10,10 @@ export class AnswerLineError extends Error {}
 
 const Letter = z.enum(["A", "B", "C", "D"], { error: "a letter must be A, B, C or D" });
 const QuestionNumber = z.coerce.number().int().min(1, "a question number must be 1 to 10").max(10, "a question number must be 1 to 10");
-const StepNumber = z.coerce.number().int().min(1, "a step must be 01 to 21").max(21, "a step must be 01 to 21");
+// Steps 1 to 21 build the server; steps 22 to 24 (exam preparation) have
+// practice questions too, and their scores belong in the same file.
+export const LAST_STEP = 24;
+const StepNumber = z.coerce.number().int().min(1, `a step must be 01 to ${LAST_STEP}`).max(LAST_STEP, `a step must be 01 to ${LAST_STEP}`);
 
 const AnswerLine = z
   .object({

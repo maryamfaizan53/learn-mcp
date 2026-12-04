@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { parseAnswerFile } from "./answers";
+import { LAST_STEP, parseAnswerFile } from "./answers";
 import { parseAnswerKey, type KeyEntry } from "./key";
 import { scoreAll } from "./score";
 import { renderReport } from "./report";
@@ -17,7 +17,7 @@ if (!existsSync(answersPath)) {
 }
 
 const key: KeyEntry[] = [];
-for (let step = 1; step <= 21; step++) {
+for (let step = 1; step <= LAST_STEP; step++) {
   const prefix = `step-${String(step).padStart(2, "0")}-`;
   const folder = readdirSync(repoRoot).find((name) => name.startsWith(prefix));
   if (!folder) throw new Error(`no folder starting with ${prefix} in ${repoRoot}`);
