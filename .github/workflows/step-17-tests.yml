@@ -28,6 +28,8 @@ jobs:
           cache: npm
           cache-dependency-path: step-17-testing-and-observability/package-lock.json
       - run: npm ci
+      # Fails any change that crosses a boundary in ARCHITECTURE.md.
+      - run: bash scripts/check-architecture.sh
       # @cloudflare/vitest-plugin reads the Hyperdrive local connection
       # string from real process.env (confirmed in vitest.config.ts's
       # own comment), so these can be set directly as step env here -

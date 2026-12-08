@@ -27,6 +27,7 @@ jobs:
           cache: npm
           cache-dependency-path: step-18-deploy-and-test/package-lock.json
       - run: npm ci
+      - run: bash scripts/check-architecture.sh
       # Same pattern as step-17-tests.yml: @cloudflare/vitest-plugin
       # reads the Hyperdrive local connection string from real
       # process.env, so no .dev.vars file is needed in CI. Add this
