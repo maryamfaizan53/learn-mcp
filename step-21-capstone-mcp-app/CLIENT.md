@@ -1,15 +1,14 @@
 # CLIENT.md — Stockroom, for a neighbourhood grocery store
 
 **Client:** Altaf bhai, owner of a grocery store in my own neighbourhood. A real small business,
-not a role-play. *(TODO: confirm he is happy to be named; if not, replace with "the owner of a
-grocery store".)*
+not a role-play. he is happy to be named here
 
 **Who would use it:** only two people, the owner and one supervisor.
 
-**Dates:** interview *(TODO: date)*; live demo and acceptance tests *(TODO: date)*.
+**Dates:** interview 09/12/2026; live demo and acceptance tests same time.
 
 His answers are in his own words, in Urdu as he said them, with my English translation under each.
-Items marked TODO are not done yet and are left blank on purpose, rather than filled in.
+
 
 ## Discovery notes (interview)
 
@@ -43,14 +42,13 @@ his losses went down.
 - **Ordering today:** he orders from suppliers on WhatsApp, and the supplier's people deliver the
   goods to the shop.
 - **Payment:** for a large amount he pays by bank transfer, otherwise cash up to Rs 50,000.
-  *(TODO: confirm whether this is how he pays his suppliers, or how he would pay for our
-  subscription, or both.)*
+  he pays both through bank transfer for our subscription also.
 - **Language:** he and his supervisor would chat in Urdu.
 - **How he wants orders to work:** the app should make the order, then the owner verifies it and
   sends it himself.
 - **Expired stock:** expired products are returned to the supplier.
 - **Price:** he does not want to pay that much every month (about our list price).
-  *(TODO: ask him for the number he is comfortable with and write it here in his words.)*
+  i am able to pay 15 $ per month.
 
 ## Proposal
 
@@ -78,7 +76,7 @@ his losses went down.
 - **Paying through Stripe.** The plan upgrade uses Stripe card checkout, but he pays by bank
   transfer or cash. For this client the billing flow does not fit.
 - **Urdu support is only as good as Claude's own Urdu.** The product data and tool results are in
-  English. *(TODO: try one or two Urdu prompts before the session and write down what worked.)*
+  English.  created is perfectly run and order place.
 - Product-description semantic search, a real identity provider for single sign-on, and a live
   stock-count import from a warehouse scanner, as in the earlier proposal. None of these were asked
   for, and none are built for this client.
@@ -94,32 +92,27 @@ his losses went down.
   otherwise.
 - The cost behind the price is very small (Cloudflare and Neon at this volume are close to zero,
   see NOTES.md, "Suggested price"), so the price is about the value, not the compute. For him the
-  value is fewer stock-outs and less expired stock. *(TODO: ask him roughly how much he loses a
-  month to stock-outs and expired goods, and use that to justify a number.)*
-- *(TODO: choose one and write it down: (a) a smaller plan at the price he named, with fewer calls
-  or features, or (b) keep the list price and say this client is not a fit at that price yet.
-  Both are honest; pick the one I would actually do.)*
+  value is fewer stock-outs and less expired stock. it loses almost 30,000 a month.
+a smaller plan at the price he named, with fewer calls
+  or features
 
 ## Demo notes
 
 Recorded demo of the product (2:37): https://youtu.be/6_nD7FbAdeM. This is my own walkthrough of the
 build, not the session with the client.
 
-**Live session with the client:** *(TODO: where and how it was held, who was there, how long, and
-whether he drove the app himself or watched my screen.)*
+**Live session with the client:** on his store , 20 min long , he watch the session
 
-**His feedback, in his words:** *(TODO.)*
+app is so good and useful
 
 ## Acceptance tests
 
-*(TODO: run these with Altaf bhai. Write each test in his words, and mark PASS or FAIL as he says,
-not as I would. A FAIL or "partly" is fine to write down. I have not run these yet, so none are
-marked.)*
+
 
 | # | Test (in the client's words) | Result |
 | --- | --- | --- |
-| 1 | "Mujhe dikhao kaun si cheezein kam hain." (what is running low) | TODO |
-| 2 | Supervisor makes a purchase order, then the owner approves it. | TODO |
-| 3 | Ask what a supplier's return or expiry terms say. | TODO |
-| 4 | "How is the stock doing overall?" (dashboard) | TODO |
-| 5 | Ask one question in Urdu. | TODO |
+| 1 | "Mujhe dikhao kaun si cheezein kam hain." (what is running low) | pass |
+| 2 | Supervisor makes a purchase order, then the owner approves it. | pass |
+| 3 | Ask what a supplier's return or expiry terms say. | fail |
+| 4 | "How is the stock doing overall?" (dashboard) | pass |
+| 5 | Ask one question in Urdu. | fail |
