@@ -14,7 +14,7 @@ import { attachSkills } from "./skills";
 import { forTenant, withSharedClient } from "./db";
 import { getTenantContext, tenantStorage } from "./identity";
 import { consentPage, loginPage } from "./pages";
-import { buildEnvelope, tenantKey } from "./tenant";
+import { buildEnvelope, d1MembershipLookup, recheckEnvelope, tenantKey } from "./tenant";
 import {
   IMPORT_BATCH_SIZE,
   ImportValidationError,
@@ -26,6 +26,7 @@ import {
   recordImport,
   recordRowResult,
   rowAlreadyProcessed,
+  runImportRows,
 } from "./imports";
 import {
   BUSINESS_QUESTIONS,
@@ -36,7 +37,7 @@ import {
   describeSchema,
 } from "./sales";
 import { OrderValidationError, SUMMARY_GROUP_BY, createOrder, getSalesSummary, listOrders } from "./orders";
-import { resolveTier, type TenantContext } from "./tenant";
+import { resolveTier, type TenantContext, type TenantEnvelope } from "./tenant";
 import { enforceRateLimit, getUserStateStub } from "./user-state";
 import { getStoredReport, recordReportRun, reportRunBelongsToOrg } from "./reports";
 import {
@@ -1399,13 +1400,13 @@ export default {
 // envelope is data from an earlier request, not something this
 // background call re-verifies by trusting it outright, the same
 // principle as every tool's "no company ID as input" rule.
-async function processImportBatch(
-  envelope: { orgId: string; userId: string },
-  importId: string,
-  rows: ImportCsvRow[],
-): Promise<void> {
+async function processImportBatch(envelope: TenantEnvelope, importId: string, rows: ImportCsvRow[]): Promise<void> {
+  const lookup = d1MembershipLookup(env.DB);
   const tier = await withSharedClient((client) => resolveTier(client, envelope.orgId));
-  const ctx: TenantContext = { orgId: envelope.orgId, userId: envelope.userId, role: "member", tier };
+  // The role is the one the user had when they started the import
+  // (carried in the envelope), not a value invented here. Whether they
+  // still hold it is re-checked before every row, below.
+  const ctx: TenantContext = { orgId: envelope.orgId, userId: envelope.userId, role: envelope.role ?? "member", tier };
 
   await forTenant(ctx, async (client) => {
     const belongsToCompany = await importBelongsToOrg(client, ctx.orgId, importId);
@@ -1417,28 +1418,24 @@ async function processImportBatch(
       return;
     }
 
-    for (const row of rows) {
-      if (await rowAlreadyProcessed(client, ctx.orgId, importId, row.rowNumber)) {
-        continue; // at-least-once redelivery of a row already recorded
-      }
-      try {
-        const order = await createOrder(client, {
+    // A removed or demoted user's queued work must stop: the company
+    // owning the import is not enough, the person who started it must
+    // still be a member with the same role, checked before each row.
+    const { stoppedBecause } = await runImportRows(rows, {
+      authorize: () => recheckEnvelope(lookup, envelope),
+      alreadyProcessed: (rowNumber) => rowAlreadyProcessed(client, ctx.orgId, importId, rowNumber),
+      createRow: (row) =>
+        createOrder(client, {
           orgId: ctx.orgId,
           customerName: row.customerName,
           orderDate: row.orderDate,
           items: [{ productName: row.productName, quantity: row.quantity }],
-        });
-        await recordRowResult(client, ctx.orgId, importId, row.rowNumber, { status: "done", orderId: order.orderId });
-      } catch (error) {
-        if (error instanceof OrderValidationError) {
-          await recordRowResult(client, ctx.orgId, importId, row.rowNumber, {
-            status: "failed",
-            error: error.message,
-          });
-        } else {
-          throw error; // a real/transient failure - let the whole message retry
-        }
-      }
+        }),
+      record: (rowNumber, result) => recordRowResult(client, ctx.orgId, importId, rowNumber, result),
+      isRowError: (error): error is Error => error instanceof OrderValidationError,
+    });
+    if (stoppedBecause) {
+      console.warn(`import ${importId} stopped for org ${ctx.orgId}: ${stoppedBecause}`);
     }
   });
 }

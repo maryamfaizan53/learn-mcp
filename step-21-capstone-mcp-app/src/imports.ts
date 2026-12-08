@@ -1,5 +1,5 @@
 import type { Client } from "pg";
-import type { TenantEnvelope } from "./tenant";
+import type { EnvelopeCheck, TenantEnvelope } from "./tenant";
 
 declare global {
   namespace Cloudflare {
@@ -195,4 +195,58 @@ export async function getImportStatus(client: Client, orgId: string, importId: s
     finished: rowsDone + rowsFailed >= totalRows,
     failures: failures.rows.map((row) => ({ rowNumber: row.row_number, error: row.error })),
   };
+}
+
+// What the consumer needs from the outside world to process rows, as
+// plain functions - the SQL and the D1 lookup stay in index.ts, so the
+// one rule this file exists to enforce (re-check the person who
+// started the import before EVERY write) can be tested with fakes,
+// without a database.
+export interface ImportRowDeps {
+  authorize: () => Promise<EnvelopeCheck>;
+  alreadyProcessed: (rowNumber: number) => Promise<boolean>;
+  applyRow: (row: ImportCsvRow) => Promise<{ movementId: string }>;
+  record: (rowNumber: number, result: RowResult) => Promise<void>;
+  // An unknown SKU is recorded and skipped; anything else is a real
+  // failure and rethrown so the message retries.
+  isRowError: (error: unknown) => error is Error;
+}
+
+// Walks a batch's rows. Before each row it asks `authorize` again: if
+// the person who started the import has been removed from the company
+// or had their role changed since, this row and every row after it are
+// recorded as failed with the reason (so get_import_status shows what
+// happened and the import still finishes), no further stock is
+// changed, and the queue message is acked instead of retried -
+// retrying cannot make a removed user a member again.
+export async function runImportRows(
+  rows: ImportCsvRow[],
+  deps: ImportRowDeps,
+): Promise<{ stoppedBecause: string | null }> {
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i]!;
+    if (await deps.alreadyProcessed(row.rowNumber)) {
+      continue; // at-least-once redelivery of a row already recorded
+    }
+    const check = await deps.authorize();
+    if (!check.ok) {
+      const error = `Stopped: ${check.reason}.`;
+      for (const remaining of rows.slice(i)) {
+        if (await deps.alreadyProcessed(remaining.rowNumber)) continue;
+        await deps.record(remaining.rowNumber, { status: "failed", error });
+      }
+      return { stoppedBecause: check.reason };
+    }
+    try {
+      const { movementId } = await deps.applyRow(row);
+      await deps.record(row.rowNumber, { status: "done", movementId });
+    } catch (error) {
+      if (deps.isRowError(error)) {
+        await deps.record(row.rowNumber, { status: "failed", error: error.message });
+      } else {
+        throw error;
+      }
+    }
+  }
+  return { stoppedBecause: null };
 }

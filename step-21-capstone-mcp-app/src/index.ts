@@ -13,7 +13,7 @@ import { readCompanySettings, writeCompanySettings } from "./company";
 import { forTenant, withSharedClient } from "./db";
 import { getTenantContext, tenantStorage } from "./identity";
 import { consentPage, loginPage } from "./pages";
-import { resolveTier, tenantKey, type TenantContext } from "./tenant";
+import { buildEnvelope, d1MembershipLookup, recheckEnvelope, resolveTier, tenantKey, type TenantContext, type TenantEnvelope } from "./tenant";
 import {
   IMPORT_BATCH_SIZE,
   ImportValidationError,
@@ -25,6 +25,7 @@ import {
   recordImport,
   recordRowResult,
   rowAlreadyProcessed,
+  runImportRows,
 } from "./imports";
 import { listProducts, applyStockCount, getDashboardOverview, ProductNotFoundError } from "./stock";
 import { listSuppliers } from "./suppliers";
@@ -827,7 +828,7 @@ function createServer(): McpServer {
 
       const importId = await forTenant(ctx, (client) => recordImport(client, ctx.orgId, ctx.userId, rows.length));
 
-      const envelope = { orgId: ctx.orgId, userId: ctx.userId, requestId: crypto.randomUUID() };
+      const envelope = buildEnvelope(ctx);
       const batches: ImportBatchMessage[] = [];
       for (let start = 0; start < rows.length; start += IMPORT_BATCH_SIZE) {
         batches.push({ envelope, importId, rows: rows.slice(start, start + IMPORT_BATCH_SIZE) });
@@ -1127,13 +1128,13 @@ export default {
 // envelope is data from an earlier request, not something this
 // background call re-verifies by trusting it outright, the same
 // principle as every tool's "no company ID as input" rule.
-async function processImportBatch(
-  envelope: { orgId: string; userId: string },
-  importId: string,
-  rows: ImportCsvRow[],
-): Promise<void> {
+async function processImportBatch(envelope: TenantEnvelope, importId: string, rows: ImportCsvRow[]): Promise<void> {
+  const lookup = d1MembershipLookup(env.DB);
   const tier = await withSharedClient((client) => resolveTier(client, envelope.orgId));
-  const ctx: TenantContext = { orgId: envelope.orgId, userId: envelope.userId, role: "member", tier };
+  // The role is the one the user had when they started the import
+  // (carried in the envelope), not a value invented here. Whether they
+  // still hold it is re-checked before every row, below.
+  const ctx: TenantContext = { orgId: envelope.orgId, userId: envelope.userId, role: envelope.role ?? "member", tier };
 
   await forTenant(ctx, async (client) => {
     const belongsToCompany = await importBelongsToOrg(client, ctx.orgId, importId);
@@ -1142,20 +1143,18 @@ async function processImportBatch(
       return;
     }
 
-    for (const row of rows) {
-      if (await rowAlreadyProcessed(client, ctx.orgId, importId, row.rowNumber)) {
-        continue; // at-least-once redelivery of a row already recorded
-      }
-      try {
-        const movementId = await applyStockCount(client, ctx.orgId, row.sku, row.quantityCounted);
-        await recordRowResult(client, ctx.orgId, importId, row.rowNumber, { status: "done", movementId });
-      } catch (error) {
-        if (error instanceof ProductNotFoundError) {
-          await recordRowResult(client, ctx.orgId, importId, row.rowNumber, { status: "failed", error: error.message });
-        } else {
-          throw error; // a real/transient failure - let the whole message retry
-        }
-      }
+    // A removed or demoted user's queued work must stop: the company
+    // owning the import is not enough, the person who started it must
+    // still be a member with the same role, checked before each row.
+    const { stoppedBecause } = await runImportRows(rows, {
+      authorize: () => recheckEnvelope(lookup, envelope),
+      alreadyProcessed: (rowNumber) => rowAlreadyProcessed(client, ctx.orgId, importId, rowNumber),
+      applyRow: async (row) => ({ movementId: await applyStockCount(client, ctx.orgId, row.sku, row.quantityCounted) }),
+      record: (rowNumber, result) => recordRowResult(client, ctx.orgId, importId, rowNumber, result),
+      isRowError: (error): error is Error => error instanceof ProductNotFoundError,
+    });
+    if (stoppedBecause) {
+      console.warn(`import ${importId} stopped for org ${ctx.orgId}: ${stoppedBecause}`);
     }
   });
 }

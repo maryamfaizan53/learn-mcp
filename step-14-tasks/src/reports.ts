@@ -2,7 +2,14 @@ import { WorkflowEntrypoint } from "cloudflare:workers";
 import type { WorkflowEvent, WorkflowStep } from "cloudflare:workers";
 import type { Client } from "pg";
 import { forTenant, withSharedClient } from "./db";
-import { resolveTier, type TenantContext, type TenantEnvelope } from "./tenant";
+import {
+  d1MembershipLookup,
+  recheckEnvelope,
+  resolveTier,
+  type EnvelopeCheck,
+  type TenantContext,
+  type TenantEnvelope,
+} from "./tenant";
 
 declare global {
   namespace Cloudflare {
@@ -185,6 +192,61 @@ interface ApprovalEventPayload {
 
 const APPROVAL_TIMEOUT = "1 day";
 
+// What the run needs from the outside world, as plain functions. The
+// Workflow class below wires each one to a durable step.do(); keeping
+// the ORDER of steps and the membership re-checks here, in a function
+// with no Cloudflare types, is what lets a test remove a user partway
+// through a run with a plain fake.
+export interface ReportRunDeps {
+  verifyOwnership: () => Promise<boolean>;
+  // Asks the auth database again whether the person who started this
+  // run is still a member of the company with the same role.
+  recheck: (label: string) => Promise<EnvelopeCheck>;
+  compute: () => Promise<ReportSummary>;
+  save: (summary: ReportSummary) => Promise<void>;
+  waitForApproval: () => Promise<{ approved: boolean; approvedBy: string | null }>;
+  finalize: (outcome: { approved: boolean; approvedBy: string | null }) => Promise<void>;
+  log: (message: string) => void;
+}
+
+// The order is: verify the run belongs to the company, then re-check
+// the requester before computing, before saving and (after a wait that
+// can last a day) before publishing. A removed or demoted requester
+// stops the run at the next check: nothing further is computed, saved
+// or published on their behalf, and the run is recorded as not
+// approved so get_report_status shows it was stopped, not still going.
+export async function runReport(deps: ReportRunDeps): Promise<{ stoppedBecause: string | null }> {
+  if (!(await deps.verifyOwnership())) {
+    deps.log("report run does not belong to this company; aborting");
+    return { stoppedBecause: "the run does not belong to this company" };
+  }
+
+  const stop = async (reason: string) => {
+    deps.log(`report run stopped: ${reason}`);
+    await deps.finalize({ approved: false, approvedBy: null });
+    return { stoppedBecause: reason };
+  };
+
+  let check = await deps.recheck("before-compute");
+  if (!check.ok) return stop(check.reason);
+
+  const summary = await deps.compute();
+
+  check = await deps.recheck("before-save");
+  if (!check.ok) return stop(check.reason);
+  await deps.save(summary);
+
+  const outcome = await deps.waitForApproval();
+
+  // The approval wait can last up to a day: the one place a removal or
+  // demotion is most likely to have happened since the last check.
+  check = await deps.recheck("before-finalize");
+  if (!check.ok) return stop(check.reason);
+
+  await deps.finalize(outcome);
+  return { stoppedBecause: null };
+}
+
 // Durable execution: each step.do() result is saved, so a crash or
 // redeploy between steps resumes here rather than restarting the
 // report from scratch - re-running computeYearlyReport (a pure read)
@@ -194,39 +256,39 @@ export class GenerateSalesReportWorkflow extends WorkflowEntrypoint<Cloudflare.E
   async run(event: WorkflowEvent<GenerateSalesReportParams>, step: WorkflowStep): Promise<void> {
     const { envelope, year } = event.payload;
     const runId = event.instanceId;
+    const lookup = d1MembershipLookup(this.env.DB);
 
     const tier = await step.do("resolve-tier", async () => withSharedClient((client) => resolveTier(client, envelope.orgId)));
-    const ctx: TenantContext = { orgId: envelope.orgId, userId: envelope.userId, role: "member", tier };
+    // The role the user had when they started the report, carried in
+    // the envelope; whether they still hold it is re-checked below.
+    const ctx: TenantContext = { orgId: envelope.orgId, userId: envelope.userId, role: envelope.role ?? "member", tier };
 
-    // Not transient - retrying this step can't make a run that was
-    // never recorded for this company start belonging to it. Checked
-    // once, up front, the same principle as every background message
-    // in this course re-verifying its own envelope (see src/imports.ts).
-    const belongs = await step.do("verify-ownership", () => forTenant(ctx, (client) => reportRunBelongsToOrg(client, ctx.orgId, runId)));
-    if (!belongs) {
-      console.error(`report run ${runId} does not belong to org ${ctx.orgId}; aborting`);
-      return;
-    }
-
-    const summary = await step.do("compute-report", () => forTenant(ctx, (client) => computeYearlyReport(client, ctx.orgId, year)));
-
-    await step.do("save-report", () => forTenant(ctx, (client) => saveReportSummary(client, ctx.orgId, runId, summary)));
-
-    let outcome: { approved: boolean; approvedBy: string | null };
-    try {
-      const approval = await step.waitForEvent<ApprovalEventPayload>("wait-for-approval", {
-        type: "approve-report",
-        timeout: APPROVAL_TIMEOUT,
-      });
-      outcome = { approved: true, approvedBy: approval.payload.approvedBy };
-    } catch {
-      // No approve_report call arrived within the timeout - not an
-      // error in the report itself, just an approval that never came.
-      // The report's summary (already saved above) stays available
-      // either way; only publication depends on approval.
-      outcome = { approved: false, approvedBy: null };
-    }
-
-    await step.do("finalize", () => forTenant(ctx, (client) => recordApprovalOutcome(client, ctx.orgId, runId, outcome)));
+    await runReport({
+      // Not transient - retrying this step can't make a run that was
+      // never recorded for this company start belonging to it.
+      verifyOwnership: () => step.do("verify-ownership", () => forTenant(ctx, (client) => reportRunBelongsToOrg(client, ctx.orgId, runId))),
+      // One named step per check, so each answer is durable and shows
+      // up on its own line in the Workflow's step list.
+      recheck: (label) => step.do(`recheck-${label}`, () => recheckEnvelope(lookup, envelope)) as Promise<EnvelopeCheck>,
+      compute: () => step.do("compute-report", () => forTenant(ctx, (client) => computeYearlyReport(client, ctx.orgId, year))) as Promise<ReportSummary>,
+      save: (summary) => step.do("save-report", () => forTenant(ctx, (client) => saveReportSummary(client, ctx.orgId, runId, summary))),
+      waitForApproval: async () => {
+        try {
+          const approval = await step.waitForEvent<ApprovalEventPayload>("wait-for-approval", {
+            type: "approve-report",
+            timeout: APPROVAL_TIMEOUT,
+          });
+          return { approved: true, approvedBy: approval.payload.approvedBy };
+        } catch {
+          // No approve_report call arrived within the timeout - not an
+          // error in the report itself, just an approval that never came.
+          // The report's summary (already saved) stays available either
+          // way; only publication depends on approval.
+          return { approved: false, approvedBy: null };
+        }
+      },
+      finalize: (outcome) => step.do("finalize", () => forTenant(ctx, (client) => recordApprovalOutcome(client, ctx.orgId, runId, outcome))),
+      log: (message) => console.error(`${message} (org ${ctx.orgId}, run ${runId})`),
+    });
   }
 }

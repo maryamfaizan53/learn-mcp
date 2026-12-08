@@ -91,9 +91,52 @@ export function tenantCompanyObjectName(ctx: TenantContext): string {
 export interface TenantEnvelope {
   orgId: string;
   userId: string;
+  // The role the user had when this unit of background work was
+  // started. Optional so a message already on the queue from before
+  // this field existed still parses; recheckEnvelope() below treats
+  // a missing role as "no role to compare against", not as a match.
+  role?: string;
   requestId: string;
 }
 
 export function buildEnvelope(ctx: TenantContext): TenantEnvelope {
-  return { orgId: ctx.orgId, userId: ctx.userId, requestId: crypto.randomUUID() };
+  return { orgId: ctx.orgId, userId: ctx.userId, role: ctx.role, requestId: crypto.randomUUID() };
+}
+
+// Looks a user's membership up in the auth database (D1), by the two
+// IDs the envelope carries. A function type instead of a bare D1
+// binding so the check below can be tested with a plain fake, and so
+// a queue consumer and a Workflow can share one implementation.
+export type MembershipLookup = (userId: string, orgId: string) => Promise<{ role: string } | null>;
+
+export function d1MembershipLookup(db: D1Database): MembershipLookup {
+  return (userId, orgId) =>
+    db
+      .prepare("select role from member where userId = ? and organizationId = ?")
+      .bind(userId, orgId)
+      .first<{ role: string }>();
+}
+
+export type EnvelopeCheck = { ok: true; role: string } | { ok: false; reason: string };
+
+// Background work (a queue message, a Workflow run) outlives the
+// request that started it, so "the company owns this import" is not
+// enough: the person who started it must still be a member of that
+// company, with the same role, at the moment the work writes. A user
+// removed or changed (demoted OR promoted) partway through a run stops
+// the run; nothing already written is rolled back, but nothing further
+// is written on their behalf. Called before each write, not once per
+// run, because a run can span minutes.
+export async function recheckEnvelope(lookup: MembershipLookup, envelope: TenantEnvelope): Promise<EnvelopeCheck> {
+  const member = await lookup(envelope.userId, envelope.orgId);
+  if (!member) {
+    return { ok: false, reason: "the user who started this is no longer a member of the company" };
+  }
+  if (envelope.role !== undefined && member.role !== envelope.role) {
+    return {
+      ok: false,
+      reason: `the role of the user who started this changed from ${envelope.role} to ${member.role}`,
+    };
+  }
+  return { ok: true, role: member.role };
 }
