@@ -107,9 +107,16 @@ export async function listEventsSince(
     payload: Record<string, unknown>;
     created_at: string;
   }>(
-    `select event_id, type, payload, created_at from events
+    // created_at is returned as text with Postgres's full microsecond
+    // precision. A JS Date only holds milliseconds, so round-tripping
+    // through one would truncate the cursor and re-deliver the same
+    // event on the next poll (the ">" comparison would see the stored
+    // microseconds as newer than the truncated cursor).
+    `select event_id, type, payload,
+            to_char(created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as created_at
+     from events
      where org_id = $1
-       and ($2::timestamptz is null or created_at > $2)
+       and ($2::timestamptz is null or created_at > $2::timestamptz)
        and type = any($3)
      order by created_at asc
      limit $4`,
@@ -119,7 +126,7 @@ export async function listEventsSince(
     eventId: row.event_id,
     type: row.type,
     payload: row.payload,
-    createdAt: new Date(row.created_at).toISOString(),
+    createdAt: row.created_at,
   }));
 }
 

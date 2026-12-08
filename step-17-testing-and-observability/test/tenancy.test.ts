@@ -544,7 +544,22 @@ describe("cross-tenant isolation through the real tool surface", () => {
     const adminToken = await getAccessToken(admin.cookie);
     const memberToken = await getAccessToken(member.cookie);
 
-    const removed = await callTool(adminToken, "remove_member", { email: "tenancy-remove-member@example.com" });
+    // Removing a member is destructive, so the tool asks for confirmation
+    // first (step 16). This test client declares no elicitation, so it
+    // gets the plain two-call fallback: the first call must NOT remove
+    // anyone, the second (confirmed: true) does.
+    const unconfirmed = await callTool(adminToken, "remove_member", { email: "tenancy-remove-member@example.com" });
+    expect(unconfirmed.result?.isError).toBe(true);
+    expect(unconfirmed.result?.content[0]?.text).toContain("confirmed: true");
+    const stillThere = await env.DB.prepare("select 1 as present from member where userId = ?")
+      .bind(member.userId)
+      .first();
+    expect(stillThere).not.toBeNull();
+
+    const removed = await callTool(adminToken, "remove_member", {
+      email: "tenancy-remove-member@example.com",
+      confirmed: true,
+    });
     expect(removed.result?.isError).not.toBe(true);
 
     // The member's token is still technically valid (the JWT itself
