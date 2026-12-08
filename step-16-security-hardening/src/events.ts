@@ -1,13 +1,6 @@
 import type { Client } from "pg";
 import type { TenantEnvelope } from "./tenant";
 
-declare global {
-  namespace Cloudflare {
-    interface Env {
-      EVENTS: Queue<EventMessage>;
-    }
-  }
-}
 
 export const EVENT_TYPES = ["order.created", "sales.threshold_reached"] as const;
 export type EventType = (typeof EVENT_TYPES)[number];

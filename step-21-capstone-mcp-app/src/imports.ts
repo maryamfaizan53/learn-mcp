@@ -1,13 +1,6 @@
 import type { Client } from "pg";
 import type { EnvelopeCheck, TenantEnvelope } from "./tenant";
 
-declare global {
-  namespace Cloudflare {
-    interface Env {
-      STOCK_IMPORTS: Queue<ImportBatchMessage>;
-    }
-  }
-}
 
 // What a producer (bulk_import_stock_count) puts on the queue, and
 // what the consumer (queue(), in src/index.ts) reads back. Carries the

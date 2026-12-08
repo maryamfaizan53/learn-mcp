@@ -3,8 +3,7 @@
   "name": "learn-mcp-step-01",
   "main": "src/index.ts",
   "compatibility_date": "2026-11-25",
-  // agents/mcp/server uses AsyncLocalStorage, which Workers only exposes under nodejs_compat.
-  "compatibility_flags": ["nodejs_compat"],
+  // No nodejs_compat flag: Node.js compatibility is on by default for a compatibility_date of 2026-08-04 or later.
   "observability": {
     "enabled": true
   }

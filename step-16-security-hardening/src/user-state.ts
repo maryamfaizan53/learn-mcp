@@ -3,13 +3,6 @@ import { EVENT_TYPES, type EventType } from "./events";
 import type { TenantContext } from "./tenant";
 import { tenantObjectName } from "./tenant";
 
-declare global {
-  namespace Cloudflare {
-    interface Env {
-      USER_STATE: DurableObjectNamespace<UserState>;
-    }
-  }
-}
 
 export interface DraftItem {
   productName: string;

@@ -2,13 +2,6 @@ import { DurableObject, env } from "cloudflare:workers";
 import type { TenantContext } from "./tenant";
 import { tenantCompanyObjectName } from "./tenant";
 
-declare global {
-  namespace Cloudflare {
-    interface Env {
-      COMPANY_USAGE: DurableObjectNamespace<CompanyUsage>;
-    }
-  }
-}
 
 export interface UsageState {
   period: string;

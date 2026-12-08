@@ -153,8 +153,27 @@ async function callMethod(accessToken: string, method: string, params: Record<st
         "Content-Type": "application/json",
         Accept: "application/json, text/event-stream",
         "MCP-Protocol-Version": "2026-07-28",
+        "Mcp-Method": method,
+        // tools/call and resources/read name what they target in a header too.
+        ...(typeof params.name === "string" ? { "Mcp-Name": params.name } : {}),
+        ...(typeof params.uri === "string" ? { "Mcp-Name": params.uri } : {}),
       },
-      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+      // The 2026-07-28 revision has no handshake: every request carries
+      // its protocol version and the client's capabilities in _meta, and
+      // the server refuses a request that doesn't (the same envelope
+      // callTool() in auth.test.ts sends).
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method,
+        params: {
+          ...params,
+          _meta: {
+            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+            "io.modelcontextprotocol/clientCapabilities": {},
+          },
+        },
+      }),
     }),
   );
   return await response.json();

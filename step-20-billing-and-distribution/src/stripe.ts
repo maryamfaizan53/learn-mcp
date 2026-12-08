@@ -14,8 +14,6 @@ declare global {
       // spend money on its own) for the two paid plans, created once in
       // the Stripe test-mode dashboard. No price for "free" - there's
       // nothing to check out.
-      STRIPE_PRICE_PRO: string;
-      STRIPE_PRICE_TEAM: string;
     }
   }
 }

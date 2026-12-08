@@ -20,13 +20,6 @@ import {
 import { OrderValidationError, SUMMARY_GROUP_BY, createOrder, getSalesSummary, listOrders } from "./orders";
 import { resolveTier, type TenantContext } from "./tenant";
 
-declare global {
-  namespace Cloudflare {
-    interface Env {
-      SETTINGS_CACHE: KVNamespace;
-    }
-  }
-}
 
 const ROW_SCHEMA = z.record(z.string(), z.unknown());
 

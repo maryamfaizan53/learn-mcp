@@ -4,13 +4,6 @@ import { env } from "cloudflare:workers";
 // `Cloudflare.Env` is the interface `cloudflare:workers`' own `env` export is
 // typed against, so merging into it (rather than casting) keeps `env.NOTES`
 // genuinely typed everywhere, including outside this file.
-declare global {
-  namespace Cloudflare {
-    interface Env {
-      NOTES: KVNamespace;
-    }
-  }
-}
 
 export interface Note {
   id: string;

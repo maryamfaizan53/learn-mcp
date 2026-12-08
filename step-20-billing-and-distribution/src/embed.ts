@@ -6,7 +6,6 @@ export { EMBEDDING_DIMENSIONS };
 declare global {
   namespace Cloudflare {
     interface Env {
-      AI: Ai;
       // Unset (the default) means the real model. Only ever "test" in
       // vitest's own miniflare bindings (see vitest.config.ts) - never
       // set in wrangler.jsonc's committed vars, so `wrangler dev` and

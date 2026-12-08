@@ -5,13 +5,11 @@ import type { TenantContext } from "./tenant";
 declare global {
   namespace Cloudflare {
     interface Env {
-      HYPERDRIVE: Hyperdrive;
       // Added once this step's first dedicated-tier company exists.
       // Optional because most deployments (and every test run before
       // that point) never need it - a dedicated-tier lookup with this
       // binding missing is a configuration error, not a silent
       // fallback to the shared database.
-      HYPERDRIVE_ENTERPRISE?: Hyperdrive;
     }
   }
 }

@@ -11,13 +11,6 @@ import {
   type TenantEnvelope,
 } from "./tenant";
 
-declare global {
-  namespace Cloudflare {
-    interface Env {
-      GENERATE_SALES_REPORT: Workflow<GenerateSalesReportParams>;
-    }
-  }
-}
 
 export interface GenerateSalesReportParams {
   envelope: TenantEnvelope;

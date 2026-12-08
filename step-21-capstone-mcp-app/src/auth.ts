@@ -12,8 +12,6 @@ import { cimd } from "@better-auth/cimd";
 declare global {
   namespace Cloudflare {
     interface Env {
-      DB: D1Database;
-      MCP_BASE_URL: string;
       BETTER_AUTH_SECRET: string;
     }
   }

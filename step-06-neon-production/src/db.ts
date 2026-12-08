@@ -1,13 +1,6 @@
 import { env } from "cloudflare:workers";
 import { Client } from "pg";
 
-declare global {
-  namespace Cloudflare {
-    interface Env {
-      HYPERDRIVE: Hyperdrive;
-    }
-  }
-}
 
 // Hyperdrive proxies a real Postgres TCP connection, which is why this
 // step switches drivers from step 5's @neondatabase/serverless (an HTTP

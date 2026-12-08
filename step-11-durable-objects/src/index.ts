@@ -36,13 +36,6 @@ import {
   splitIntoPassages,
 } from "./retrieval";
 
-declare global {
-  namespace Cloudflare {
-    interface Env {
-      SETTINGS_CACHE: KVNamespace;
-    }
-  }
-}
 
 const ROW_SCHEMA = z.record(z.string(), z.unknown());
 
