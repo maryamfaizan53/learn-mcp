@@ -68,8 +68,8 @@ running. Treat its tool names as inferred, its outcomes as observed.
 
 ## Findings
 
-A. **Real server issue (#29), fixed in code, not yet redeployed:** `list_orders` returns oldest-id-first and has no sort argument, so
-   "newest first" is not honoured. Fix: `list_orders` now takes `sort` ("newest" default, or "oldest") and pages with a keyset cursor in the matching direction. Typecheck passes; it still needs a redeploy and a re-check of prompt #29 in a client.
+A. **Real server issue (#29), fixed and redeployed (version 946aa1d3):** `list_orders` returns oldest-id-first and has no sort argument, so
+   "newest first" is not honoured. Fix: `list_orders` now takes `sort` ("newest" default, or "oldest") and pages with a keyset cursor in the matching direction. Re-checked after the redeploy in both Claude and ChatGPT: the table now starts at order 76 and counts down (screenshots `claude.png`, `chatgpt.png`). Note it sorts by order id (creation order), not by the order date: Claude pointed out order 64 carries the date 2026-12-19, a future date that is a quirk of the demo data.
 B. **Test data does not match the demo company (#14, 18, 19, 27):** the data has James Okafor, Omar
    Siddiqui, Lena Fischer, Priya Nair, Maria Lopez and products Standing Desk, Desk Lamp, Notebook
    Pack, USB Cable; there is no Acme Corp, Globex or Widget A/B. Those prompts can only error or
