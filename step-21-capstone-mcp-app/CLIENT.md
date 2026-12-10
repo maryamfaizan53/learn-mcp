@@ -105,8 +105,8 @@ build, not the session with the client.
 | 4 | "How is the stock doing overall?" (dashboard) | pass |
 | 5 | Ask one question in Urdu. | fail |
 
-**Summary:** 3 of 5 acceptance tests passed in the live session. Tests 3 and 5 are marked failed. Here is why.
+**Summary:** 3 of 5 acceptance tests passed in the live session. Test 5 failed, and test 3 was not completed. Here is why.
 
-**Test 3:** It was marked failed during the live session because I could not remember the exact question Altaf bhai wanted to ask, which was about damaged stock, so the test was not completed. 
+**Test 3:** It was not completed during the live session because I could not remember the exact question Altaf bhai wanted to ask, which was about damaged stock, so the test was not completed. 
 
 **Test 5:** The answer came in Urdu, but it was not clear or correct. 

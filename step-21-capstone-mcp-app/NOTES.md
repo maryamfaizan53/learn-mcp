@@ -278,8 +278,10 @@ This section replaces an older copy of the gaps list that went out of date. Wher
 - **Stripe test-mode walkthrough: done.** Upgrading through Stripe Checkout (test mode) changed the plan
   only after Stripe's webhook confirmed payment - see `claude.png` and "Deployed and tested for real".
 - **Manual Claude and ChatGPT pass: done.** `claude.png` and `chatgpt.png` in this folder.
-- **`CLIENT.md`: written.** Discovery notes, proposal, demo feedback and acceptance tests, with the student
-  role-playing a small distributor's owner (said openly at the top of that file).
+- **`CLIENT.md`: written, with a real client.** Altaf bhai, the owner of a neighbourhood grocery store, was
+  interviewed and watched the demo for about 20 minutes. Acceptance test 3 was not completed in that session,
+  test 5 (Urdu) failed, and the price is not agreed. See `CLIENT.md`. (An earlier version of this file said the
+  student role-played the client; that is no longer true.)
 - **Still not done: SSO against a real identity provider.** Only the `sso()` plugin's registration was
   verified; see `SECURITY.md` for what a real setup needs.
 - **Still not done: CI for this step.** The repo's CI runs steps 17 and 18 (`.github/workflows/`); this

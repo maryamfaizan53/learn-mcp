@@ -50,3 +50,11 @@ semantic search is broken generally.
 
 See NOTES.md's "Manual pass in Claude and ChatGPT" table for the 6-step core flow watched live in
 both clients (dashboard, products, suppliers, plan, purchase order, Stripe upgrade — all PASS).
+
+## Re-check of #9 and #25 (2026-12-10)
+
+`set_product_description` (added on 2026-12-04) was meant to close the `find_products` gap. I re-ran both
+prompts against the live server, in a company whose products have no description set, and both still return
+`{"products":[]}`. That is expected for products with no description, so it is neither a pass nor proof the
+fix works. A real re-test needs a description set first (`set_product_description`), then the same question.
+Not yet done.
