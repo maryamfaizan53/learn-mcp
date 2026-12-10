@@ -448,7 +448,9 @@ describe("row-level security: no WHERE clause, RLS alone decides what's visible"
       listEventsSince(client, COMPANY_A, afterCursor, ["order.created", "sales.threshold_reached"]),
     );
     expect(seenAlready.map((e) => e.eventId)).not.toContain(eventId);
-  });
+    // This one test makes about eleven separate Neon transactions in a row;
+    // at 2-3 s each over a slow link that is more than the 30 s default.
+  }, 120_000);
 });
 
 // The dedicated tier, proven against a real second database
