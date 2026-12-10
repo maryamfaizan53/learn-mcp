@@ -109,16 +109,17 @@ above. Since then, for real:
   it outright (`403 MISSING_OR_NULL_ORIGIN`) — never hit inside `test/auth.test.ts`'s Workers test
   runtime, which calls `worker.fetch()` directly with no real HTTP layer to add one. Fixed by
   sending `Origin: baseURL` on both the sign-up and token-exchange calls.
-- **The automated live run through the Claude API's MCP connector was not completed**: no funded
-  Anthropic API key was available this session. The `Origin`-header fix above was not re-verified
-  end-to-end against the real Claude API as a result — it compiles, and the reasoning for it is
-  sound (confirmed against Better Auth's own documented CSRF behavior), but "the eval script runs
-  clean against a real deployed server" is not something this session actually saw happen through
-  `db/run-evals.ts` specifically. If a key becomes available later, run `npm run evals` once and
-  check it gets past the sign-up step before trusting the rest of the table it produces.
-- **A manual pass in Claude happened instead, and it's real**: this session's own connector to the
+- **The automated live run through the Claude API's MCP connector was completed**: the first run
+  scored 20/33, but 9 of those misses were network `fetch failed` errors on prompts 25 to 33, not
+  tool choices (kept in `evals/results.run1-20of33.md`). Re-running gave **28/33**
+  (`evals/results.md`). The 5 real misses (#4, #19, #20, #23, #28) are explained one by one in
+  `evals/analysis.md`: four are weak test data or an over-strict "first tool call only" rule, and one
+  (#28) is a real gap in `add_policy_document`'s description. I did not change the prompts to turn
+  them green. `db/run-evals.ts` now also checks `expectedWidget` against the server's `tools/list`,
+  which the 28/33 run predates.
+- **A manual pass in Claude also happened, and it's real**: this session's own connector to the
   deployed server, for 6 of the 33 prompts (a spread across tool categories, not all 33, under
-  time constraints) — see `evals/results.md`. All 6 passed, and the run also confirmed, for real,
+  time constraints) — see `evals/analysis.md`. All 6 passed, and the run also confirmed, for real,
   that the deployed server's full stack works: token verification, tenant resolution, the real
   Neon/Hyperdrive connection (`describe_schema` read the real catalog), and a widget-rendering tool
   call (`list_orders`, which returned real order data for `ui://widgets/orders-table.html`).

@@ -56,7 +56,43 @@ interface EvalResult {
   prompt: string;
   expectedTool: string | null;
   actualTool: string | null;
+  expectedWidget?: string;
+  actualWidget?: string | null;
   pass: boolean;
+}
+
+// Asks the real server which widget (ui:// resource) each tool declares, so an
+// eval can check that the tool the model picked really renders the expected
+// widget, not just that the tool name matches.
+async function fetchWidgetMap(accessToken: string): Promise<Map<string, string>> {
+  const response = await fetch(`${MCP_BASE_URL}/mcp`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+      Accept: "application/json, text/event-stream",
+      "MCP-Protocol-Version": "2026-07-28",
+      "Mcp-Method": "tools/list",
+    },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }),
+  });
+  if (!response.ok) {
+    throw new Error(`tools/list failed (${response.status}): ${await response.text()}`);
+  }
+  const raw = await response.text();
+  // The server may answer as plain JSON or as one SSE "data:" event.
+  const json = raw.trimStart().startsWith("{")
+    ? raw
+    : (raw.split("\n").find((line) => line.startsWith("data:")) ?? "").slice(5);
+  const parsed = JSON.parse(json) as {
+    result?: { tools?: Array<{ name: string; _meta?: { ui?: { resourceUri?: string } } }> };
+  };
+  const map = new Map<string, string>();
+  for (const tool of parsed.result?.tools ?? []) {
+    const uri = tool._meta?.ui?.resourceUri;
+    if (uri) map.set(tool.name, uri);
+  }
+  return map;
 }
 
 async function callClaude(prompt: string, accessToken: string): Promise<string | null> {
@@ -96,14 +132,22 @@ async function main(): Promise<void> {
   console.log(`Minting a real access token against ${MCP_BASE_URL} ...`);
   const accessToken = await getEvalAccessToken(MCP_BASE_URL!);
 
+  const widgets = await fetchWidgetMap(accessToken);
   const results: EvalResult[] = [];
-  for (const { id, prompt, expectedTool } of prompts) {
+  for (const { id, prompt, expectedTool, expectedWidget } of prompts) {
     process.stdout.write(`#${id}: ${prompt.slice(0, 60)}... `);
     try {
       const actualTool = await callClaude(prompt, accessToken);
-      const pass = actualTool === expectedTool;
-      results.push({ id, prompt, expectedTool, actualTool, pass });
-      console.log(pass ? "PASS" : `FAIL (expected ${expectedTool ?? "no tool"}, got ${actualTool ?? "no tool"})`);
+      const actualWidget = actualTool ? (widgets.get(actualTool) ?? null) : null;
+      const widgetOk = expectedWidget === undefined || actualWidget === expectedWidget;
+      const pass = actualTool === expectedTool && widgetOk;
+      results.push({ id, prompt, expectedTool, actualTool, expectedWidget, actualWidget, pass });
+      console.log(
+        pass
+          ? "PASS"
+          : `FAIL (expected ${expectedTool ?? "no tool"}, got ${actualTool ?? "no tool"}` +
+              (widgetOk ? ")" : `; widget expected ${expectedWidget}, got ${actualWidget ?? "none"})`),
+      );
     } catch (error) {
       results.push({ id, prompt, expectedTool, actualTool: null, pass: false });
       console.log(`ERROR: ${error instanceof Error ? error.message : String(error)}`);
@@ -118,13 +162,15 @@ async function main(): Promise<void> {
     ``,
     `**${passed}/${results.length} passed.**`,
     ``,
-    `| id | prompt | expected | actual | result |`,
-    `| --- | --- | --- | --- | --- |`,
+    `| id | prompt | expected | actual | widget | result |`,
+    `| --- | --- | --- | --- | --- | --- |`,
     ...results.map(
       (r) =>
         `| ${r.id} | ${r.prompt.replace(/\|/g, "\\|").slice(0, 80)} | ${r.expectedTool ?? "_(none)_"} | ${
           r.actualTool ?? "_(none)_"
-        } | ${r.pass ? "✅" : "❌"} |`,
+        } | ${r.expectedWidget ? (r.actualWidget === r.expectedWidget ? "✅ " : "❌ ") + r.expectedWidget : "-"} | ${
+          r.pass ? "✅" : "❌"
+        } |`,
     ),
     ``,
   ];

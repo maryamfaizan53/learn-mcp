@@ -39,23 +39,3 @@ Run at 2026-12-08T21:48:42.230Z against `https://learn-mcp-step-17.maryamfaizan-
 | 31 | I need to place an order for a customer - pop open the order form so I can fill  | new_order_form | new_order_form | ✅ |
 | 32 | What's the capital of France? | _(none)_ | _(none)_ | ✅ |
 | 33 | Can you just explain what row-level security means in Postgres, in general terms | _(none)_ | _(none)_ | ✅ |
-
-## Manual pass in Claude (claude.ai, this session's connector), against the real deployed server
-
-6/6 passed. Each row is a real tool call made through the live `learn-mcp-step-17` connector
-against `https://learn-mcp-step-17.maryamfaizan-mcp.workers.dev`, not a simulation.
-
-| id | prompt | expected | actual | result |
-| --- | --- | --- | --- | --- |
-| 1 | Who's on my team right now, and what's their role? | list_company_members | list_company_members | ✅ |
-| 3 | What currency and fiscal year are we set up with right now? | get_company_settings | get_company_settings | ✅ |
-| 8 | What tables does this database have, and how are orders related to customers and products? | describe_schema | describe_schema | ✅ |
-| 27 | I can't remember the exact product name but it's something like "widget" - what do we actually have in the catalog? | find_products | find_products | ✅ |
-| 29 | Show me our recent orders in a table, newest first. | list_orders | list_orders | ✅ |
-| 32 | What's the capital of France? | _(none)_ | _(none)_ | ✅ |
-
-This also confirmed, for real, against the deployed server: token verification, tenant resolution,
-the real Neon/Hyperdrive connection (`describe_schema` read the real catalog), and a widget-
-rendering tool call (`list_orders`, which returned real order data — 20 rows, customers like
-"James Okafor" and "Lena Fischer" — for `ui://widgets/orders-table.html`).
-
