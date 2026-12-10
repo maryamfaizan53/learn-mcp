@@ -36,11 +36,28 @@ export default defineConfig({
   // resolves on its own - Cloudflare's own known-issues page documents
   // this exact fix: pre-bundle the dependency instead of loading it as-is.
   test: {
+    // Each test talks to a real Neon branch over the internet. From a far-away
+    // laptop a single call can take 2-5 s, so the 5 s default fails tests that
+    // are logically fine. Slow network, not a bug.
+    testTimeout: 30_000,
+    hookTimeout: 60_000,
+    // A connection to Neon sometimes fails before the test runs over a slow
+    // link. A test that is really wrong still fails all three tries.
+    //
+    // Do NOT run the files one at a time (fileParallelism: false) or cap the
+    // workers: the generated widget modules are large and a reused worker
+    // makes workerd drop the connection. One worker per file is the default.
+    retry: 2,
     deps: {
       optimizer: {
         ssr: {
           enabled: true,
-          include: ["pg"],
+          // @better-auth/sso loads samlify, which loads @xmldom/xmldom, and
+          // that does require("./conventions") with no file extension. On
+          // Windows the plugin's module loader cannot resolve it ("Module
+          // not found: ./conventions"), so samlify is pre-bundled with its
+          // dependencies, the same way as pg.
+          include: ["pg", "samlify"],
           // Vite's own pre-bundle step for `pg` walks into every Node
           // built-in pg or its transitive deps (pgpass, split2) touch -
           // fs, crypto, dns, and more - and fails trying to resolve
