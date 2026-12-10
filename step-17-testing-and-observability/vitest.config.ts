@@ -36,6 +36,11 @@ export default defineConfig({
   // resolves on its own - Cloudflare's own known-issues page documents
   // this exact fix: pre-bundle the dependency instead of loading it as-is.
   test: {
+    // Each test talks to a real Neon branch over the internet. From a far-away
+    // laptop a single call can take 2-5 s, so the 5 s default fails tests that
+    // are logically fine. Slow network, not a bug.
+    testTimeout: 30_000,
+    hookTimeout: 60_000,
     deps: {
       optimizer: {
         ssr: {
