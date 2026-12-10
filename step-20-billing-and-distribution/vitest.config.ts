@@ -41,16 +41,17 @@ export default defineConfig({
     // are logically fine. Slow network, not a bug.
     testTimeout: 30_000,
     hookTimeout: 60_000,
-    // Twelve test files at once, each opening its own connections to the same
-    // Neon branch, made connections drop ("Client has encountered a connection
-    // error") and Durable Object calls stall on a slow link. One file at a
-    // time is slower but stable.
-    fileParallelism: false,
     // Over a slow link, a connection to Neon sometimes fails before the test
-    // itself runs ("Authentication timed out"). A different test hit it on
-    // each full run, so it is the network, not the code. A failed test is
-    // retried up to twice; a test that is really wrong still fails all three
-    // times and is reported as failed.
+    // itself runs ("Authentication timed out", "connection error"). A
+    // different test hit it on each full run, so it is the network, not the
+    // code. A failed test is retried up to twice; a test that is really wrong
+    // still fails all three times and is reported as failed.
+    //
+    // Do NOT run the files one at a time (fileParallelism: false) or cap the
+    // workers (maxWorkers): the generated widget modules are ~870 KB each, and
+    // a worker that is reused for a second file makes workerd drop the
+    // connection ("WebSocket ... 1009 Message is too large"). One worker per
+    // file, which is the default, avoids it.
     retry: 2,
     deps: {
       optimizer: {
