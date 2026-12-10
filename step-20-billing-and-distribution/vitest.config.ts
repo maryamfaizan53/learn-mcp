@@ -46,6 +46,12 @@ export default defineConfig({
     // error") and Durable Object calls stall on a slow link. One file at a
     // time is slower but stable.
     fileParallelism: false,
+    // Over a slow link, a connection to Neon sometimes fails before the test
+    // itself runs ("Authentication timed out"). A different test hit it on
+    // each full run, so it is the network, not the code. A failed test is
+    // retried up to twice; a test that is really wrong still fails all three
+    // times and is reported as failed.
+    retry: 2,
     deps: {
       optimizer: {
         ssr: {
