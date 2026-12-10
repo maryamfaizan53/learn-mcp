@@ -90,12 +90,16 @@ here is exactly where I fell short and what protects the data anyway.
 namespace, its own queue and dead-letter queue, and its own Hyperdrive configs. None of them is
 used by another step.
 
-**The earlier steps are not fully separate.** Several earlier steps share one Neon project
-(`learn-mcp-steps-07-13`) and use separate branches inside it. That project is at the free plan's
-limit of 10 branches, so I could not give every step its own branch. The free Cloudflare plan also
-caps Hyperdrive configs and D1 databases at 10 each. To fit, I retired step 15's Hyperdrive pair
-after that step had been graded, and gave that room to step 21. I did not move to a paid plan before
-the deadline. That is a trade-off I made, not something I missed.
+**The earlier steps are not fully separate.** I checked my Neon account directly. Steps 5 and 6
+have their own project (`learn-mcp-step-05-stockroom`, with branches `step-05`, `step-06`, `step-07`
+and some dev copies). Steps 7 to 13, 17 and 18 share a second project (`learn-mcp-steps-07-13`),
+each on its own branch (`step-07`, `step-08`, `step-09`, `step-10`, `step-11`, `step-12`, `step-13`,
+`step-17`, `step-18-production`), plus the default `step-06-base`. That is 10 of 10 branches, the free
+plan's limit, so I could not add a branch for every later step. Steps 14, 15, 16, 19 and 20 do not
+have a branch of their own in that project. The free Cloudflare plan also caps Hyperdrive configs
+and D1 databases at 10 each. To fit, I retired step 15's Hyperdrive pair after that step had been
+graded, and gave that room to step 21. I did not move to a paid plan before the deadline. That is a
+trade-off I made, not something I missed.
 
 **What this means in practice.** If one of the shared steps ran a bad migration, it could affect
 another step that uses the same project. That is a real risk of sharing, and it is why step 21,
