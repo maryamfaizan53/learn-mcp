@@ -95,22 +95,33 @@ needed to try again, which is the correct, expected behavior for a declined elic
   submission (screenshots, a real support contact, publicly hosted policy pages).
 - **Verification**: `npx tsc --noEmit` (root, `widgets/tsconfig.json`, `db/tsconfig.json`) all
   clean; all five widgets build; `wrangler deploy --dry-run` resolves every binding correctly,
-  including the new `CompanyUsage` Durable Object. The test suite run against the real `step-20`
-  Neon branch holds at the same 9 pre-existing connection-drop failures documented in steps 19 -
-  one run also hit a `user-state.test.ts` worker crash under the full 10-file parallel load, which
-  disappeared when that file was run alone, pointing to this sandbox's own resource contention
-  under load rather than a regression (nothing in `user-state.ts` was touched this step).
+  including the new `CompanyUsage` Durable Object.
+- **Test run (2026-12-10, on my own machine, against a real Neon branch):** `npm test` gives
+  **12 test files passed, 76 tests passed, no errors**. This replaces the earlier sentence here
+  about "9 pre-existing connection-drop failures": those were not code bugs. From Pakistan a Neon
+  call takes 2-5 s, so the default 5 s test timeout failed tests that were fine. I raised the limits
+  in `vitest.config.ts` (30 s per test, 60 s per hook, and 120 s for the one test that makes about
+  eleven transactions in a row) and set `retry: 2`, because a different test occasionally failed with
+  `Authentication timed out` before it ran. A test that is really wrong still fails on all three
+  tries. I also found that running the files one at a time (`fileParallelism: false`) made workerd
+  drop reused workers (`WebSocket 1009 Message is too large`, because each generated widget module is
+  about 870 KB), so the config keeps the default of one worker per file and says why.
+- **New tests for billing** (`test/billing.test.ts`, 6 tests): each company has its own
+  `CompanyUsage` counter and one never moves another's; a new company is on the free plan and is
+  refused once it passes 100 calls; upgrading to pro lifts the limit for that company only; a
+  deleted subscription puts the company back on free and keeps its Stripe customer id; and the events
+  cursor keeps microseconds, so an event written 100 microseconds after the cursor is still returned.
 
 ## Honest gaps
 
-- No new automated test file was written for `src/billing.ts`'s plan/usage logic or the fetch()
-  gate - given the amount of work still ahead in this course (the full step 21 capstone), this was
-  deliberately deprioritized rather than skipped by oversight. A real pass on this step should add
-  at least a cross-tenant usage-isolation test (two companies' `CompanyUsage` counters never
-  interfering) before trusting the plan gate in production.
-- The downgrade path (`customer.subscription.deleted` - canceling a subscription in the Stripe
-  dashboard and confirming the company reverts to `free`) was not exercised in this pass; only the
-  upgrade path (`checkout.session.completed`) was watched end to end.
+- The billing tests above call the plan gate and the database functions directly. They do not drive
+  a real Stripe checkout or a real `customer.subscription.deleted` webhook from Stripe's dashboard:
+  only the upgrade path (`checkout.session.completed`) was watched end to end with Stripe in test
+  mode. The downgrade is covered by the test calling `downgradeToFree`, not by a live cancellation.
+- **Known limit of the events cursor.** `listEventsSince` uses `created_at > cursor`, with the
+  cursor kept to microseconds. If two events of the same company were written in exactly the same
+  microsecond, the second would be skipped by a client that had already seen the first. Fixing it
+  needs a `(created_at, event_id)` cursor; I did not change it this step.
 - The Stripe secret key used for this setup passed through chat at one point (the user pasted it
   directly rather than using the sealed-credential flow) - low real risk since it's test mode only,
   but it was rotated afterward as a precaution, and the new value was the one actually set as the
