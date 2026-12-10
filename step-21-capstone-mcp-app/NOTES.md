@@ -80,6 +80,39 @@ stdin (`echo "<key>" | wrangler secret put STRIPE_SECRET_KEY`) instead of the in
   have duplicated an already-verified path, changed real account state not needed for the test, or
   (for `remove_member`) locked out the only admin on this test account.
 
+## Shared infrastructure: what is shared, what is not, and why
+
+The course asks for each step to have its own resources. I could not do that for every step, so
+here is exactly where I fell short and what protects the data anyway.
+
+**This step (21) is not shared with anything.** It has its own Neon project
+(`learn-mcp-step-21-stockroom`), its own D1 auth database (`learn-mcp-step-21-auth`), its own KV
+namespace, its own queue and dead-letter queue, and its own Hyperdrive configs. None of them is
+used by another step.
+
+**The earlier steps are not fully separate.** Several earlier steps share one Neon project
+(`learn-mcp-steps-07-13`) and use separate branches inside it. That project is at the free plan's
+limit of 10 branches, so I could not give every step its own branch. The free Cloudflare plan also
+caps Hyperdrive configs and D1 databases at 10 each. To fit, I retired step 15's Hyperdrive pair
+after that step had been graded, and gave that room to step 21. I did not move to a paid plan before
+the deadline. That is a trade-off I made, not something I missed.
+
+**What this means in practice.** If one of the shared steps ran a bad migration, it could affect
+another step that uses the same project. That is a real risk of sharing, and it is why step 21,
+the product I would hand to a client, runs on its own project.
+
+**What keeps one company's data away from another's, whatever is shared:**
+- Row-level security is forced on all 11 tenant tables, and every row carries `org_id`.
+- The Worker connects as `learn_mcp_connector`, a role without `BYPASSRLS`. With no company set it
+  sees 0 products. As a different company it sees 0 products, suppliers, purchase orders or supplier
+  passages. As the owning company it sees its own 3 products. (Checked against the real Neon
+  project, see "Fixed after tagging" below.)
+- The company comes only from the verified token, and no tool takes a company ID as input.
+- `test/tenancy.test.ts` checks this directly against the database.
+
+**What I would do for a paying client:** one Neon project per client environment on a paid plan,
+with the Cloudflare Workers Paid plan so there is no 10-config limit.
+
 ## Evaluation results: done
 
 `evals/results.md` now has a full run of all 25 prompts in `evals/prompts.json` against the live
