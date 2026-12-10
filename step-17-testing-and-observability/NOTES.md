@@ -126,11 +126,22 @@ above. Since then, for real:
 
 ## Still pending for this step
 
-- **The rest of the manual pass**: the other 27 of 33 prompts, and ChatGPT (developer mode) —
-  ChatGPT deferred per this course's standing policy of one end-of-course batch pass across every
-  step, not per-step.
-- **The automated Claude API run**, blocked on a funded Anthropic API key, per above.
-- **CI secrets**, as above — not added to the fork's GitHub settings in this session.
+Updated 2026-12-10. This replaces an older list that said the manual pass and the ChatGPT pass were pending.
+
+- **Done: the full manual pass.** All 33 prompts in Claude (33/33 tool choices correct) and all 33 in ChatGPT.
+  Results and five findings are in `evals/manual-pass-results.md`.
+- **Not done: a fresh automated run.** `evals/results.md` is still the 28/33 run from 2026-12-08, which
+  predates the widget check in `db/run-evals.ts`, the `list_orders` sort fix and the prompt data fixes. A
+  new run needs a funded `ANTHROPIC_API_KEY`, which I do not have. The manual pass is the evidence I have.
+- **CI:** the workflow now always runs the typecheck, the architecture check and the secret check. The
+  database-backed tests run in CI only when the six `STEP17_*` repository secrets exist. I have not added
+  them, so those tests are skipped in CI and run locally with `npm test` (70/70 on my machine).
+- **Open question from the manual pass (finding E):** prompts #19 (bulk import) and #28 (replace a policy
+  document) showed no confirmation step. The server asks for one in both tools (`requireConfirmation`).
+  A client that supports elicitation is always asked, and `confirmed: true` is ignored for it. A client
+  without elicitation, such as ChatGPT, gets a plain two-call fallback in which the model can pass
+  `confirmed: true`. That fallback cannot prove a human agreed, and I have not shown which path ran in
+  those two prompts. Also, #19 used customers and products that do not exist in the demo data.
 - ~~Integration/isolation coverage write-up~~ **Done**: `TEST-COVERAGE.md` maps every tool, resource,
   widget, Durable Object, queue consumer, workflow, task and event to the test (or live check) behind
   it, and lists what's still untested.

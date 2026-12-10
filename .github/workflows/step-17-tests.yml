@@ -30,15 +30,22 @@ jobs:
       - run: npm ci
       # Fails any change that crosses a boundary in ARCHITECTURE.md.
       - run: bash scripts/check-architecture.sh
-      # @cloudflare/vitest-plugin reads the Hyperdrive local connection
-      # string from real process.env (confirmed in vitest.config.ts's
-      # own comment), so these can be set directly as step env here -
-      # no .dev.vars file needed in CI. Add this step's own Neon
-      # branch credentials as repository secrets (Settings > Secrets
-      # and variables > Actions) for this to actually run the
-      # database-backed tests rather than fail on "no local hyperdrive
-      # connection string" - see this step's NOTES.md.
-      - run: npm test
+      # These need no database, so they always run.
+      - run: npm run typecheck
+      - run: bash scripts/check-secrets.sh
+      # The database-backed tests need this step's own Neon branch
+      # credentials as repository secrets (Settings > Secrets and
+      # variables > Actions); see NOTES.md, "CI secrets". Without them
+      # they cannot reach a database, so they are skipped here instead
+      # of failing the whole run. They are run locally with `npm test`.
+      - name: Are the database secrets configured?
+        id: db
+        env:
+          HYPERDRIVE_SHARED: ${{ secrets.STEP17_HYPERDRIVE_SHARED }}
+        run: echo "have=$([ -n "$HYPERDRIVE_SHARED" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+      - name: Full test suite (database-backed)
+        if: steps.db.outputs.have == 'true'
+        run: npm test
         env:
           BETTER_AUTH_SECRET: ${{ secrets.STEP17_BETTER_AUTH_SECRET }}
           REQUEST_STATE_HMAC_KEY: ${{ secrets.STEP17_REQUEST_STATE_HMAC_KEY }}
@@ -46,3 +53,6 @@ jobs:
           TENANT_DATABASE_URLS: ${{ secrets.STEP17_TENANT_DATABASE_URLS }}
           CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: ${{ secrets.STEP17_HYPERDRIVE_SHARED }}
           CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_ENTERPRISE: ${{ secrets.STEP17_HYPERDRIVE_ENTERPRISE }}
+      - name: Database tests skipped
+        if: steps.db.outputs.have != 'true'
+        run: echo "No database secrets configured, so the database-backed tests were skipped. Run npm test locally."
