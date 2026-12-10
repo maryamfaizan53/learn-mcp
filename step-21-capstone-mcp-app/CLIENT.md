@@ -1,11 +1,10 @@
 # CLIENT.md — Stockroom, for a neighbourhood grocery store
 
-**Client:** Altaf bhai, owner of a grocery store in my own neighbourhood. A real small business,
-not a role-play. he is happy to be named here
+**Client:** Altaf bhai, owner of a grocery store in my own neighbourhood. This is a real small business, not a role-play. He is happy to be named here.
 
 **Who would use it:** only two people, the owner and one supervisor.
 
-**Dates:** interview 09/12/2026; live demo and acceptance tests same time.
+**Dates:** interview 09/12/2026; live demo and acceptance tests at the same time.
 
 His answers are in his own words, in Urdu as he said them, with my English translation under each.
 
@@ -41,14 +40,13 @@ his losses went down.
 
 - **Ordering today:** he orders from suppliers on WhatsApp, and the supplier's people deliver the
   goods to the shop.
-- **Payment:** for a large amount he pays by bank transfer, otherwise cash up to Rs 50,000.
-  he pays both through bank transfer for our subscription also.
+- **Payment:** For a large amount he pays by bank transfer; otherwise he pays cash, up to Rs 50,000. He would also pay for our subscription by bank transfer.
 - **Language:** he and his supervisor would chat in Urdu.
 - **How he wants orders to work:** the app should make the order, then the owner verifies it and
   sends it himself.
 - **Expired stock:** expired products are returned to the supplier.
-- **Price:** he does not want to pay that much every month (about our list price).
-  i am able to pay 15 $ per month.
+- **Price:** He said he does not want to pay our full list price every month. We have not agreed a price yet.
+- **Cost of the problem:** Altaf bhai said he loses about Rs 30,000 a month because items run out or stay unsold.
 
 ## Proposal
 
@@ -75,44 +73,40 @@ his losses went down.
   human step, but sending it automatically is not built.
 - **Paying through Stripe.** The plan upgrade uses Stripe card checkout, but he pays by bank
   transfer or cash. For this client the billing flow does not fit.
-- **Urdu support is only as good as Claude's own Urdu.** The product data and tool results are in
-  English.  created is perfectly run and order place.
+- **Urdu support is not ready yet.** Altaf bhai and his supervisor want to chat in Urdu. In the live session the app answered an Urdu question in Urdu, but the answer was not clear or correct, so that acceptance test failed. Until this works well, I will not promise full Urdu support. The product data and tool results are in English.
 - Product-description semantic search, a real identity provider for single sign-on, and a live
   stock-count import from a warehouse scanner, as in the earlier proposal. None of these were asked
   for, and none are built for this client.
 
 **Price:**
-- Our list price is **$29/month** (Pro, 2,000 tool calls/month), and **$99/month** (Team, 10,000
-  calls) for bigger volume. At 25 to 30 purchase orders a month plus a daily stock check, this
-  client fits inside Pro. The free tier (100 calls/month) would run out quickly if he checks stock
-  every day.
-- He said Rs 3,000 to 5,000 a month felt fine, which is roughly $11 to $18 (about 280 rupees to the
-  dollar; check the current rate). He then said he does not want to pay that much every month. So
-  our list price is **above what this client will pay**, and this proposal does not pretend
-  otherwise.
-- The cost behind the price is very small (Cloudflare and Neon at this volume are close to zero,
-  see NOTES.md, "Suggested price"), so the price is about the value, not the compute. For him the
-  value is fewer stock-outs and less expired stock. it loses almost 30,000 a month.
-a smaller plan at the price he named, with fewer calls
-  or features
+- Our list price is **$29/month** (Pro, 2,000 tool calls/month) and **$99/month** (Team, 10,000 calls/month). At 25 to 30 purchase orders a month plus a daily stock check, this client fits inside Pro. The free tier (100 calls/month) would run out quickly if he checks stock every day.
+- Altaf bhai said Rs 3,000 to 5,000 a month felt fine. At about 280 rupees to the dollar, that is roughly $11 to $18. Our $29 price is about Rs 8,100, which is **above what he said he is comfortable with**.
+- He told me he loses about Rs 30,000 a month. Rs 3,000 to 5,000 is about 10% to 17% of that loss, and $29 is about 27% of it.
+- The cost behind our price is very small (Cloudflare and Neon at this volume are close to zero; see NOTES.md, "Suggested price"), so the price is about the value to him, not the compute.
+
+**Decision:** We have not agreed a price yet. Our list price is $29 a month, which is above what he said he is comfortable with. I will not claim he accepted it.
 
 ## Demo notes
 
 Recorded demo of the product (2:37): https://youtu.be/6_nD7FbAdeM. This is my own walkthrough of the
 build, not the session with the client.
 
-**Live session with the client:** on his store , 20 min long , he watch the session
+**Live session with the client:** This took place in his store and lasted about 20 minutes. I used the app while Altaf bhai watched the screen.
 
-app is so good and useful
+**His feedback:** He said the app was good and useful.
 
 ## Acceptance tests
-
-
 
 | # | Test (in the client's words) | Result |
 | --- | --- | --- |
 | 1 | "Mujhe dikhao kaun si cheezein kam hain." (what is running low) | pass |
 | 2 | Supervisor makes a purchase order, then the owner approves it. | pass |
-| 3 | Ask what a supplier's return or expiry terms say. | fail |
+| 3 | Ask what a supplier's return terms say for damaged stock. | fail in the live session |
 | 4 | "How is the stock doing overall?" (dashboard) | pass |
 | 5 | Ask one question in Urdu. | fail |
+
+**Summary:** 3 of 5 acceptance tests passed in the live session. Tests 3 and 5 are marked failed. Here is why.
+
+**Test 3:** It was marked failed during the live session because I could not remember the exact question Altaf bhai wanted to ask, which was about damaged stock, so the test was not completed. 
+
+**Test 5:** The answer came in Urdu, but it was not clear or correct. 
