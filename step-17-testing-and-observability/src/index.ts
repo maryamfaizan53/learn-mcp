@@ -588,7 +588,7 @@ function createServer(): McpServer {
     "list_orders",
     {
       description:
-        "List your company's orders, newest-filtered-first by order id, with optional filters (date " +
+        "List your company's orders, newest first by default (sort: \"oldest\" reverses it), with optional filters (date " +
         "range, customer name, product name) and cursor pagination. Renders as an interactive table. " +
         "Each row is one order's summary (customer, item count, total) - call get_order_details-style " +
         "questions through answer_business_question for deeper analysis, not this tool. Pass the " +
@@ -600,6 +600,7 @@ function createServer(): McpServer {
         customerName: z.string().min(1).optional().describe("Only orders for customers whose name contains this text."),
         productName: z.string().min(1).optional().describe("Only orders containing a product whose name contains this text."),
         cursor: z.string().optional().describe("Pass the nextCursor from a previous call to get the next page."),
+        sort: z.enum(["newest", "oldest"]).default("newest").describe("Order of results: newest first (default) or oldest first."),
         limit: z.number().int().min(1).max(50).default(20).describe("Page size, 1 to 50."),
       },
       outputSchema: z.object({
@@ -616,10 +617,10 @@ function createServer(): McpServer {
       }),
       annotations: { readOnlyHint: true },
     },
-    async ({ fromDate, toDate, customerName, productName, cursor, limit }) => {
+    async ({ fromDate, toDate, customerName, productName, cursor, sort, limit }) => {
       const ctx = getTenantContext();
       const result = await forTenant(ctx, (client) =>
-        listOrders(client, { orgId: ctx.orgId, fromDate, toDate, customerName, productName, cursor, limit }),
+        listOrders(client, { orgId: ctx.orgId, fromDate, toDate, customerName, productName, cursor, sort, limit }),
       );
       return {
         content: [

@@ -68,8 +68,8 @@ running. Treat its tool names as inferred, its outcomes as observed.
 
 ## Findings
 
-A. **Real server issue (#29):** `list_orders` returns oldest-id-first and has no sort argument, so
-   "newest first" is not honoured. Candidate fix for a later step: add a `sort` enum (default newest first).
+A. **Real server issue (#29), fixed in code, not yet redeployed:** `list_orders` returns oldest-id-first and has no sort argument, so
+   "newest first" is not honoured. Fix: `list_orders` now takes `sort` ("newest" default, or "oldest") and pages with a keyset cursor in the matching direction. Typecheck passes; it still needs a redeploy and a re-check of prompt #29 in a client.
 B. **Test data does not match the demo company (#14, 18, 19, 27):** the data has James Okafor, Omar
    Siddiqui, Lena Fischer, Priya Nair, Maria Lopez and products Standing Desk, Desk Lamp, Notebook
    Pack, USB Cable; there is no Acme Corp, Globex or Widget A/B. Those prompts can only error or

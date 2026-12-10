@@ -8,6 +8,8 @@ export interface OrderListFilters {
   customerName?: string;
   productName?: string;
   cursor?: string;
+  // newest = highest order_id first (the default); oldest = lowest first.
+  sort?: "newest" | "oldest";
   limit: number;
 }
 
@@ -39,6 +41,11 @@ function decodeCursor(cursor: string): string {
 
 export async function listOrders(client: Client, filters: OrderListFilters): Promise<OrderListResult> {
   const afterOrderId = filters.cursor ? decodeCursor(filters.cursor) : null;
+  // A fixed two-value choice picked from an allow-list, never user text, so
+  // it is safe to put into the SQL string (the values stay parameters).
+  const newestFirst = (filters.sort ?? "newest") === "newest";
+  const cursorOp = newestFirst ? "<" : ">";
+  const direction = newestFirst ? "desc" : "asc";
 
   // Fetch one extra row to find out whether a next page exists, without
   // a separate count query. The product filter is an EXISTS, not a join,
@@ -64,7 +71,7 @@ export async function listOrders(client: Client, filters: OrderListFilters): Pro
        and ($2::date is null or o.order_date >= $2)
        and ($3::date is null or o.order_date <= $3)
        and ($4::text is null or c.name ilike '%' || $4 || '%')
-       and ($5::bigint is null or o.order_id > $5)
+       and ($5::bigint is null or o.order_id ${cursorOp} $5)
        and (
          $6::text is null or exists (
            select 1
@@ -74,7 +81,7 @@ export async function listOrders(client: Client, filters: OrderListFilters): Pro
          )
        )
      group by o.order_id, o.order_date, c.name
-     order by o.order_id
+     order by o.order_id ${direction}
      limit $7`,
     [
       filters.orgId,
