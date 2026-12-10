@@ -217,6 +217,24 @@ Screenshot: `claude.png`.
 
 **About the shared database (2026-12-04):** the Neon branch behind the shared Hyperdrive configs, `step-18-production` in the `learn-mcp-steps-07-13` project, only ever received additive migrations: `0001`-`0012` from the steps up to 18, plus `0013_billing` and `0014_tenant_stripe_customer` for step 20, which only add columns and indexes. No migration drops or changes anything an earlier step reads, so every step that shares it keeps working.
 
+
+## Background work re-checks the user's authority (added 2026-12-10)
+
+Queued and Workflow work can run long after the request that started it, so the user may have been
+removed or demoted by then. In this step, the queue consumer before every imported row, and the report Workflow in a `recheck-<label>` step before computing, before saving and after the approval wait before it publishes. `recheckEnvelope` (`src/tenant.ts`) looks the user
+up in the auth database by the envelope's `userId` and `orgId`. If the user is gone, or their role is
+not the one in the envelope, the work stops, records the reason, and writes nothing more. Rows
+already written are not rolled back.
+
+**Tests:** `test/background-auth.test.ts` has 18 tests and all pass (run 2026-12-10). They cover a user
+who is removed partway through, a user who is demoted partway through, a user already gone when the
+message arrives, a re-check before each row (not once per batch), and (for the Workflow) removal
+during the approval wait so nothing is published. They exercise `runImportRows` and `runReport`.
+
+**What is not proven:** these tests use a fake membership lookup. I did not remove or demote a real
+member on the live deployed server while a real import or report was running, so the live path is
+backed by the code and these tests, not by a live trial.
+
 ## Reflection
 
 
