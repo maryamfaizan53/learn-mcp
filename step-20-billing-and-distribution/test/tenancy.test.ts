@@ -400,7 +400,9 @@ describe("row-level security: no WHERE clause, RLS alone decides what's visible"
     expect(stored?.summary).toEqual(summary);
   });
 
-  it("events is isolated the same way, and a redelivered event/threshold month is a no-op, not a duplicate", async () => {
+  // About eleven separate Neon transactions in a row, 2-3 s each over a slow
+  // link: more than the 30 s default, so this test gets its own limit.
+  it("events is isolated the same way, and a redelivered event/threshold month is a no-op, not a duplicate", { timeout: 120_000 }, async () => {
     const eventId = crypto.randomUUID();
     await forTenant(ctxFor(COMPANY_A), (client) =>
       recordEvent(client, COMPANY_A, eventId, "order.created", { orderId: "1", orderTotal: "10.00", customerName: "Acme" }),
@@ -448,9 +450,7 @@ describe("row-level security: no WHERE clause, RLS alone decides what's visible"
       listEventsSince(client, COMPANY_A, afterCursor, ["order.created", "sales.threshold_reached"]),
     );
     expect(seenAlready.map((e) => e.eventId)).not.toContain(eventId);
-    // This one test makes about eleven separate Neon transactions in a row;
-    // at 2-3 s each over a slow link that is more than the 30 s default.
-  }, 120_000);
+  });
 });
 
 // The dedicated tier, proven against a real second database
