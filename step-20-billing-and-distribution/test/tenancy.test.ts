@@ -269,6 +269,10 @@ async function cleanupCompany(orgId: string) {
 
 describe("row-level security: no WHERE clause, RLS alone decides what's visible", () => {
   beforeAll(async () => {
+    // An earlier run that timed out never reached afterAll, and its leftover
+    // rows would make the inserts below fail on a unique key. Start clean.
+    await cleanupCompany(COMPANY_A);
+    await cleanupCompany(COMPANY_B);
     await seedCompany(COMPANY_A, "A");
     await seedCompany(COMPANY_B, "B");
     await seedPolicy(COMPANY_A, "A");

@@ -41,6 +41,11 @@ export default defineConfig({
     // are logically fine. Slow network, not a bug.
     testTimeout: 30_000,
     hookTimeout: 60_000,
+    // Twelve test files at once, each opening its own connections to the same
+    // Neon branch, made connections drop ("Client has encountered a connection
+    // error") and Durable Object calls stall on a slow link. One file at a
+    // time is slower but stable.
+    fileParallelism: false,
     deps: {
       optimizer: {
         ssr: {
