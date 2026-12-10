@@ -251,6 +251,10 @@ async function cleanupCompany(orgId: string) {
 
 describe("row-level security: no WHERE clause, RLS alone decides what's visible", () => {
   beforeAll(async () => {
+    // An aborted earlier run leaves rows behind, which would break the
+    // unique (org_id, name) constraints on a re-seed. Clean first.
+    await cleanupCompany(COMPANY_A);
+    await cleanupCompany(COMPANY_B);
     await seedCompany(COMPANY_A, "A");
     await seedCompany(COMPANY_B, "B");
     await seedSupplierTerm(COMPANY_A, "A");

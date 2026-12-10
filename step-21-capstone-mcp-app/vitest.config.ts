@@ -3,7 +3,9 @@ import { builtinModules } from "node:module";
 import { defineConfig } from "vitest/config";
 import { cloudflareTest } from "@cloudflare/vitest-plugin";
 
-const NODE_BUILTINS = builtinModules.filter((name) => !name.includes("/"));
+// Every built-in, with and without the "node:" prefix and including sub-paths
+// such as "dns/promises": @better-auth/sso imports them with the prefix.
+const NODE_BUILTINS = builtinModules.flatMap((name) => [name, `node:${name}`]);
 
 // @cloudflare/vitest-plugin reads CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_
 // STRING_HYPERDRIVE from real process.env, not from .dev.vars the way
@@ -57,7 +59,7 @@ export default defineConfig({
           // Windows the plugin's module loader cannot resolve it ("Module
           // not found: ./conventions"), so samlify is pre-bundled with its
           // dependencies, the same way as pg.
-          include: ["pg", "samlify"],
+          include: ["pg", "@better-auth/sso"],
           // Vite's own pre-bundle step for `pg` walks into every Node
           // built-in pg or its transitive deps (pgpass, split2) touch -
           // fs, crypto, dns, and more - and fails trying to resolve
