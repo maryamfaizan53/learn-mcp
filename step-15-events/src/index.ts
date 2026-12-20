@@ -49,6 +49,7 @@ import { enforceRateLimit, getUserStateStub } from "./user-state";
 import { getStoredReport, recordReportRun, reportRunBelongsToOrg } from "./reports";
 import {
   EVENT_TYPES,
+  buildPayload,
   claimThresholdMonth,
   getMonthlyTotal,
   listEventsSince,
@@ -1524,7 +1525,11 @@ async function publishOrderEvents(ctx: TenantContext, order: CreatedOrder, order
       envelope,
       eventId: crypto.randomUUID(),
       type: "order.created",
-      payload: { orderId: order.orderId, orderTotal: order.orderTotal, customerName: order.customerName },
+      payload: buildPayload("order.created", {
+        orderId: order.orderId,
+        orderTotal: order.orderTotal,
+        customerName: order.customerName.slice(0, 200),
+      }),
     },
   ];
 
@@ -1535,7 +1540,11 @@ async function publishOrderEvents(ctx: TenantContext, order: CreatedOrder, order
         envelope,
         eventId: crypto.randomUUID(),
         type: "sales.threshold_reached",
-        payload: { month, total: monthlyTotal.toFixed(2), threshold: threshold.toFixed(2) },
+        payload: buildPayload("sales.threshold_reached", {
+          month,
+          total: monthlyTotal.toFixed(2),
+          threshold: threshold.toFixed(2),
+        }),
         dedupeKey: month,
       });
     }
