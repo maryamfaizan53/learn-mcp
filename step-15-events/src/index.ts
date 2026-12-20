@@ -49,15 +49,13 @@ import { enforceRateLimit, getUserStateStub } from "./user-state";
 import { getStoredReport, recordReportRun, reportRunBelongsToOrg } from "./reports";
 import {
   EVENT_TYPES,
-  buildPayload,
-  claimThresholdMonth,
-  getMonthlyTotal,
   listEventsSince,
   listRecentEvents,
   recordEvent,
   type EventMessage,
   type EventType,
 } from "./events";
+import { markPublished, publishPending, readUnpublished, recordOrderEvents } from "./outbox";
 import {
   CancelTaskRequestParams,
   DetailedTaskSchema,
@@ -683,15 +681,23 @@ function createServer(): McpServer {
       if (rateLimited) return rateLimited;
       try {
         const resolvedOrderDate = orderDate ?? new Date().toISOString().slice(0, 10);
-        const order = await forTenant(ctx, (client) =>
-          createOrder(client, {
+        const envelope = buildEnvelope(ctx);
+        // The order and its events are written in ONE transaction: both are
+        // saved, or (on any error) neither is.
+        const order = await forTenant(ctx, async (client) => {
+          const created = await createOrder(client, {
             orgId: ctx.orgId,
             customerName,
             orderDate: resolvedOrderDate,
             items,
-          }),
-        );
-        await publishOrderEvents(ctx, order, resolvedOrderDate);
+          });
+          await recordOrderEvents(client, envelope, created);
+          return created;
+        });
+        // Only after the commit: send the events to the queue. A failure here
+        // must never fail an order that is already saved. The rows stay in
+        // the outbox and go out on the next publish (see drainOutbox).
+        await drainOutbox(ctx);
         return {
           content: [
             {
@@ -1182,6 +1188,9 @@ function createServer(): McpServer {
       const ctx = getTenantContext();
       const stub = getUserStateStub(ctx);
       const { types, lastSeenAt } = await stub.getEventSubscription();
+      // A listener asking for news is a good moment to retry any events a
+      // failed queue send left behind in the outbox.
+      await drainOutbox(ctx);
       const events = await forTenant(ctx, (client) => listEventsSince(client, ctx.orgId, lastSeenAt, types));
       if (events.length > 0) {
         await stub.advanceEventCursor(events[events.length - 1]!.createdAt);
@@ -1504,53 +1513,24 @@ export default {
   },
 } satisfies ExportedHandler;
 
-// Builds one order.created message (always) and one
-// sales.threshold_reached candidate (only if this month's total has
-// reached the company's configured threshold) and enqueues them in a
-// single call - create_order's own critical path ends here, before
-// either event is actually written to Neon. Whether
-// sales.threshold_reached really is a *new* crossing (not already
-// notified this month) is decided later, in the consumer
-// (claimThresholdMonth), never here - deciding it here would race two
-// concurrent orders in the same month into both believing they were
-// first.
-async function publishOrderEvents(ctx: TenantContext, order: CreatedOrder, orderDate: string): Promise<void> {
-  const month = orderDate.slice(0, 7);
-  const settings = await forTenant(ctx, (client) => readCompanySettings(client, ctx.orgId));
-  const threshold = Number(settings?.salesThreshold ?? "0");
-
-  const envelope = buildEnvelope(ctx);
-  const messages: EventMessage[] = [
-    {
-      envelope,
-      eventId: crypto.randomUUID(),
-      type: "order.created",
-      payload: buildPayload("order.created", {
-        orderId: order.orderId,
-        orderTotal: order.orderTotal,
-        customerName: order.customerName.slice(0, 200),
-      }),
-    },
-  ];
-
-  if (threshold > 0) {
-    const monthlyTotal = await forTenant(ctx, (client) => getMonthlyTotal(client, ctx.orgId, month));
-    if (monthlyTotal >= threshold) {
-      messages.push({
-        envelope,
-        eventId: crypto.randomUUID(),
-        type: "sales.threshold_reached",
-        payload: buildPayload("sales.threshold_reached", {
-          month,
-          total: monthlyTotal.toFixed(2),
-          threshold: threshold.toFixed(2),
-        }),
-        dedupeKey: month,
-      });
-    }
+// Sends this company's unpublished outbox rows to the EVENTS queue, then marks
+// them published. Never throws: if the queue is down, the rows stay in the
+// outbox and the next call (any create_order, list_recent_events or
+// subscriptions/listen for this company) tries again. There is no company-wide
+// sweeper on purpose: reading one company's rows needs that company's tenant
+// context, and no background job holds one.
+async function drainOutbox(ctx: TenantContext): Promise<void> {
+  try {
+    await publishPending({
+      read: () => forTenant(ctx, (client) => readUnpublished(client, ctx.orgId, 50)),
+      send: async (messages) => {
+        await env.EVENTS.sendBatch(messages.map((body) => ({ body })));
+      },
+      mark: (eventIds) => forTenant(ctx, (client) => markPublished(client, ctx.orgId, eventIds)),
+    });
+  } catch (error) {
+    console.error("outbox publish failed, will retry on the next call:", error);
   }
-
-  await env.EVENTS.sendBatch(messages.map((body) => ({ body })));
 }
 
 // The only place an event row is ever written to Neon. Re-resolves
@@ -1560,13 +1540,11 @@ async function processEventMessage(message: EventMessage): Promise<void> {
   const tier = await withSharedClient((client) => resolveTier(client, message.envelope.orgId));
   const ctx: TenantContext = { orgId: message.envelope.orgId, userId: message.envelope.userId, role: "member", tier };
 
-  await forTenant(ctx, async (client) => {
-    if (message.type === "sales.threshold_reached" && message.dedupeKey) {
-      const claimed = await claimThresholdMonth(client, ctx.orgId, message.dedupeKey);
-      if (!claimed) return; // already notified this month - not a new crossing
-    }
-    await recordEvent(client, ctx.orgId, message.eventId, message.type, message.payload);
-  });
+  // Whether this is a new threshold crossing was already decided, in the
+  // same transaction as the order (recordOrderEvents). The queue delivers at
+  // least once, so this write must be safe to repeat: recordEvent ignores an
+  // event_id it has already stored.
+  await forTenant(ctx, (client) => recordEvent(client, ctx.orgId, message.eventId, message.type, message.payload));
 }
 
 // Re-resolves the tier and re-checks that the import really belongs to

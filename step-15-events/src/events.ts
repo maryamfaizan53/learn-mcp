@@ -57,21 +57,16 @@ export function buildPayload<T extends EventType>(type: T, payload: EventPayload
   return EVENT_PAYLOADS[type].parse(payload) as Record<string, unknown>;
 }
 
-// What create_order enqueues. The actual Neon write (recordEvent) and,
-// for sales.threshold_reached, the once-per-month dedup check
-// (claimThresholdMonth) both happen in the queue consumer
-// (processEventMessage in src/index.ts) - never in create_order's own
-// tool handler - so a slow or unreachable subscriber never adds
-// latency to placing an order, the same reasoning step 12's
-// bulk_import_orders already follows for its own queue.
+// One event on its way through the EVENTS queue. create_order does not build
+// these directly: it writes the event into event_outbox in the same
+// transaction as the order (src/outbox.ts), and the publisher turns each
+// outbox row into one of these messages after the commit. The queue
+// consumer (processEventMessage in src/index.ts) then writes the events row.
 export interface EventMessage {
   envelope: TenantEnvelope;
   eventId: string;
   type: EventType;
   payload: Record<string, unknown>;
-  // Present only for sales.threshold_reached - the calendar month
-  // (YYYY-MM) a crossing is claimed against. See claimThresholdMonth.
-  dedupeKey?: string;
 }
 
 // True only the first time this org/month pair is claimed - a second
