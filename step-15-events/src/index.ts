@@ -36,27 +36,10 @@ import {
   compareDesigns,
   describeSchema,
 } from "./sales";
-import {
-  OrderValidationError,
-  SUMMARY_GROUP_BY,
-  createOrder,
-  getSalesSummary,
-  listOrders,
-  type CreatedOrder,
-} from "./orders";
+import { OrderValidationError, SUMMARY_GROUP_BY, createOrder, getSalesSummary, listOrders } from "./orders";
 import { resolveTier, type TenantContext, type TenantEnvelope } from "./tenant";
 import { enforceRateLimit, getUserStateStub } from "./user-state";
 import { getStoredReport, recordReportRun, reportRunBelongsToOrg } from "./reports";
-import {
-  EVENT_TYPES,
-  claimThresholdMonth,
-  getMonthlyTotal,
-  listEventsSince,
-  listRecentEvents,
-  recordEvent,
-  type EventMessage,
-  type EventType,
-} from "./events";
 import {
   CancelTaskRequestParams,
   DetailedTaskSchema,
@@ -681,16 +664,14 @@ function createServer(): McpServer {
       const rateLimited = await enforceRateLimit(ctx);
       if (rateLimited) return rateLimited;
       try {
-        const resolvedOrderDate = orderDate ?? new Date().toISOString().slice(0, 10);
         const order = await forTenant(ctx, (client) =>
           createOrder(client, {
             orgId: ctx.orgId,
             customerName,
-            orderDate: resolvedOrderDate,
+            orderDate: orderDate ?? new Date().toISOString().slice(0, 10),
             items,
           }),
         );
-        await publishOrderEvents(ctx, order, resolvedOrderDate);
         return {
           content: [
             {
@@ -738,11 +719,15 @@ function createServer(): McpServer {
       },
       outputSchema: DRAFT_OUTPUT_SCHEMA,
     },
-    async ({ customerName, orderDate, item }) => {
+    async ({ customerName, orderDate, item }, mcpCtx) => {
       const ctx = getTenantContext();
       const rateLimited = await enforceRateLimit(ctx);
       if (rateLimited) return rateLimited;
-      const draft = await getUserStateStub(ctx).addToDraft({ customerName, orderDate, item });
+      // The JSON-RPC id plus the exact arguments: a retried delivery of the
+      // same request carries both unchanged, while a genuinely new call to
+      // add the same item gets a new id and is appended as normal.
+      const requestKey = `${String(mcpCtx.mcpReq.id)}:${JSON.stringify({ customerName, orderDate, item })}`;
+      const draft = await getUserStateStub(ctx).addToDraft({ customerName, orderDate, item }, requestKey);
       return {
         content: [
           {
@@ -1106,89 +1091,6 @@ function createServer(): McpServer {
     },
   );
 
-  const EVENT_SCHEMA = z.object({
-    eventId: z.string(),
-    type: z.enum(EVENT_TYPES),
-    payload: z.record(z.string(), z.unknown()),
-    createdAt: z.string(),
-  });
-
-  server.registerTool(
-    "subscribe_events",
-    {
-      description:
-        "Choose which domain events you want delivered through the Events extension's subscriptions/listen " +
-        "(order.created, sales.threshold_reached), or through list_recent_events. Defaults to both types " +
-        "until you call this.",
-      inputSchema: {
-        eventTypes: z.array(z.enum(EVENT_TYPES)).min(1).describe("The event types you want to hear about."),
-      },
-      outputSchema: z.object({ subscribed: z.array(z.enum(EVENT_TYPES)) }),
-    },
-    async ({ eventTypes }) => {
-      const ctx = getTenantContext();
-      await getUserStateStub(ctx).setEventSubscription(eventTypes as EventType[]);
-      return {
-        content: [{ type: "text", text: `Subscribed to: ${eventTypes.join(", ")}.` }],
-        structuredContent: { subscribed: eventTypes },
-      };
-    },
-  );
-
-  server.registerTool(
-    "list_recent_events",
-    {
-      description:
-        "List your company's most recent domain events (order.created, sales.threshold_reached) - the " +
-        "fallback for clients that don't support the MCP Events extension yet. Returns the same events " +
-        "subscriptions/listen would, newest first, up to 50.",
-      inputSchema: {
-        limit: z.number().int().min(1).max(50).default(20).describe("How many recent events to return."),
-      },
-      outputSchema: z.object({ events: z.array(EVENT_SCHEMA) }),
-      annotations: { readOnlyHint: true },
-    },
-    async ({ limit }) => {
-      const ctx = getTenantContext();
-      const events = await forTenant(ctx, (client) => listRecentEvents(client, ctx.orgId, limit));
-      return {
-        content: [
-          {
-            type: "text",
-            text: events.length === 0 ? "No events yet." : `${events.length} recent event${events.length === 1 ? "" : "s"}.`,
-          },
-        ],
-        structuredContent: { events },
-      };
-    },
-  );
-
-  // io.modelcontextprotocol/events' own poll method - a custom
-  // protocol method for the same reason step 14's tasks/get is one
-  // (RequestMethod has no typed slot for it, and no server-side
-  // runtime exists to register it any other way). Each call returns
-  // events after the caller's own cursor and advances it, so a client
-  // that polls this repeatedly never sees the same event twice and
-  // never has to remember a cursor itself - see NOTES.md for why this
-  // is poll-only, not a held-open push stream.
-  server.server.setRequestHandler(
-    "subscriptions/listen",
-    {
-      params: z.object({}),
-      result: z.object({ events: z.array(EVENT_SCHEMA) }),
-    },
-    async () => {
-      const ctx = getTenantContext();
-      const stub = getUserStateStub(ctx);
-      const { types, lastSeenAt } = await stub.getEventSubscription();
-      const events = await forTenant(ctx, (client) => listEventsSince(client, ctx.orgId, lastSeenAt, types));
-      if (events.length > 0) {
-        await stub.advanceEventCursor(events[events.length - 1]!.createdAt);
-      }
-      return { events };
-    },
-  );
-
   server.registerTool(
     "search_sales_policy",
     {
@@ -1462,29 +1364,12 @@ export default {
     return getAuth().handler(request);
   },
 
-  // One handler, two queues - Cloudflare's own way to multiplex
-  // several queue bindings onto a single consumer function is to
-  // branch on batch.queue, which names the queue this particular
-  // batch came from (see wrangler.jsonc's queues.consumers list).
+  // The consumer side of bulk_import_orders's producer. Each message
+  // is acked or retried on its own - one bad message in a batch never
+  // holds up the others - and every row inside a message is processed
+  // in one transaction (forTenant), so a message that fails partway
+  // through rolls back cleanly and is safe to retry whole.
   async queue(batch) {
-    if (batch.queue.endsWith("-events")) {
-      for (const message of batch.messages) {
-        try {
-          await processEventMessage(message.body as EventMessage);
-          message.ack();
-        } catch (error) {
-          console.error("event message failed, retrying:", error);
-          message.retry();
-        }
-      }
-      return;
-    }
-
-    // The consumer side of bulk_import_orders's producer. Each message
-    // is acked or retried on its own - one bad message in a batch never
-    // holds up the others - and every row inside a message is processed
-    // in one transaction (forTenant), so a message that fails partway
-    // through rolls back cleanly and is safe to retry whole.
     for (const message of batch.messages) {
       const { envelope, importId, rows } = message.body as ImportBatchMessage;
       try {
@@ -1502,63 +1387,6 @@ export default {
     }
   },
 } satisfies ExportedHandler;
-
-// Builds one order.created message (always) and one
-// sales.threshold_reached candidate (only if this month's total has
-// reached the company's configured threshold) and enqueues them in a
-// single call - create_order's own critical path ends here, before
-// either event is actually written to Neon. Whether
-// sales.threshold_reached really is a *new* crossing (not already
-// notified this month) is decided later, in the consumer
-// (claimThresholdMonth), never here - deciding it here would race two
-// concurrent orders in the same month into both believing they were
-// first.
-async function publishOrderEvents(ctx: TenantContext, order: CreatedOrder, orderDate: string): Promise<void> {
-  const month = orderDate.slice(0, 7);
-  const settings = await forTenant(ctx, (client) => readCompanySettings(client, ctx.orgId));
-  const threshold = Number(settings?.salesThreshold ?? "0");
-
-  const envelope = buildEnvelope(ctx);
-  const messages: EventMessage[] = [
-    {
-      envelope,
-      eventId: crypto.randomUUID(),
-      type: "order.created",
-      payload: { orderId: order.orderId, orderTotal: order.orderTotal, customerName: order.customerName },
-    },
-  ];
-
-  if (threshold > 0) {
-    const monthlyTotal = await forTenant(ctx, (client) => getMonthlyTotal(client, ctx.orgId, month));
-    if (monthlyTotal >= threshold) {
-      messages.push({
-        envelope,
-        eventId: crypto.randomUUID(),
-        type: "sales.threshold_reached",
-        payload: { month, total: monthlyTotal.toFixed(2), threshold: threshold.toFixed(2) },
-        dedupeKey: month,
-      });
-    }
-  }
-
-  await env.EVENTS.sendBatch(messages.map((body) => ({ body })));
-}
-
-// The only place an event row is ever written to Neon. Re-resolves
-// the tier from the envelope rather than trusting a cached one, the
-// same principle as every other queue consumer in this course.
-async function processEventMessage(message: EventMessage): Promise<void> {
-  const tier = await withSharedClient((client) => resolveTier(client, message.envelope.orgId));
-  const ctx: TenantContext = { orgId: message.envelope.orgId, userId: message.envelope.userId, role: "member", tier };
-
-  await forTenant(ctx, async (client) => {
-    if (message.type === "sales.threshold_reached" && message.dedupeKey) {
-      const claimed = await claimThresholdMonth(client, ctx.orgId, message.dedupeKey);
-      if (!claimed) return; // already notified this month - not a new crossing
-    }
-    await recordEvent(client, ctx.orgId, message.eventId, message.type, message.payload);
-  });
-}
 
 // Re-resolves the tier and re-checks that the import really belongs to
 // this company before writing anything - the queued message's

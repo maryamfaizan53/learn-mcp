@@ -2,7 +2,7 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "learn-mcp-step-15",
   "main": "src/index.ts",
-  "compatibility_date": "2026-12-01",
+  "compatibility_date": "2026-12-20",
   // No nodejs_compat flag: Node.js compatibility is on by default for a compatibility_date of 2026-08-04 or later.
   "observability": {
     "enabled": true
@@ -73,15 +73,15 @@
   // non-pooled connection string for learn_mcp_connector against
   // enterprise_acme>" --caching-disabled`.
   "hyperdrive": [
-    { "binding": "HYPERDRIVE", "id": "9e29a43324484be98a29a8eb845ce357" },
-    { "binding": "HYPERDRIVE_ENTERPRISE", "id": "5d7297dae39e4f20966a2c8ee4b6c701" }
+    { "binding": "HYPERDRIVE", "id": "REPLACE_WITH_NEW_HYPERDRIVE_ID_STEP_15" },
+    { "binding": "HYPERDRIVE_ENTERPRISE", "id": "REPLACE_WITH_NEW_HYPERDRIVE_ENTERPRISE_ID_STEP_15" }
   ],
   // Caches get_company_settings reads per company (tenantKey(ctx, "settings")),
   // cleared on every update_company_settings write - never the other way
   // round, so a stale read is at worst a few minutes old, never wrong after
   // a write. Created with `wrangler kv namespace create
   // learn-mcp-step-15-settings`. Not a secret.
-  "kv_namespaces": [{ "binding": "SETTINGS_CACHE", "id": "798b1e3215ff44d3a4d6108890c6f4dc" }],
+  "kv_namespaces": [{ "binding": "SETTINGS_CACHE", "id": "REPLACE_WITH_NEW_KV_ID_STEP_15" }],
   // Bulk order imports (src/imports.ts, bulk_import_orders/queue()):
   // the tool is the producer, this same Worker's queue() handler is
   // the consumer. Queue names are account-wide, so they're prefixed
@@ -93,19 +93,8 @@
   // aside instead of retried forever or silently dropped. Created with:
   // `wrangler queues create learn-mcp-step-15-order-imports` and
   // `wrangler queues create learn-mcp-step-15-order-imports-dlq`.
-  // Domain events (src/events.ts, order.created/sales.threshold_reached):
-  // create_order publishes here instead of writing to Neon and
-  // delivering inline, so a slow or unreachable subscriber never blocks
-  // the order itself. The single queue() handler in src/index.ts tells
-  // this queue apart from ORDER_IMPORTS by batch.queue, Cloudflare's own
-  // way to multiplex several queues onto one consumer function. Created
-  // with `wrangler queues create learn-mcp-step-15-events` and
-  // `wrangler queues create learn-mcp-step-15-events-dlq`.
   "queues": {
-    "producers": [
-      { "queue": "learn-mcp-step-15-order-imports", "binding": "ORDER_IMPORTS" },
-      { "queue": "learn-mcp-step-15-events", "binding": "EVENTS" }
-    ],
+    "producers": [{ "queue": "learn-mcp-step-15-order-imports", "binding": "ORDER_IMPORTS" }],
     "consumers": [
       {
         "queue": "learn-mcp-step-15-order-imports",
@@ -113,13 +102,6 @@
         "max_batch_timeout": 5,
         "max_retries": 3,
         "dead_letter_queue": "learn-mcp-step-15-order-imports-dlq"
-      },
-      {
-        "queue": "learn-mcp-step-15-events",
-        "max_batch_size": 10,
-        "max_batch_timeout": 5,
-        "max_retries": 3,
-        "dead_letter_queue": "learn-mcp-step-15-events-dlq"
       }
     ]
   },

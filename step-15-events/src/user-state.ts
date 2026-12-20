@@ -1,5 +1,4 @@
 import { DurableObject, env } from "cloudflare:workers";
-import { EVENT_TYPES, type EventType } from "./events";
 import type { TenantContext } from "./tenant";
 import { tenantObjectName } from "./tenant";
 
@@ -26,6 +25,11 @@ export const RATE_LIMIT_WINDOW_MS = 60_000;
 // since every change reschedules the alarm.
 const DRAFT_TTL_MS = 24 * 60 * 60 * 1000;
 
+// How long a repeated delivery of the same add_to_draft request is
+// recognised and ignored. Retries arrive within seconds; two minutes
+// leaves room without holding keys forever.
+export const DEDUPE_WINDOW_MS = 2 * 60 * 1000;
+
 export interface RateLimitResult {
   allowed: boolean;
   retryAfterSeconds?: number;
@@ -46,7 +50,27 @@ export class UserState extends DurableObject {
     return (await this.ctx.storage.get<Draft>("draft")) ?? EMPTY_DRAFT;
   }
 
-  async addToDraft(patch: { customerName?: string; orderDate?: string; item?: DraftItem }): Promise<Draft> {
+  // requestKey identifies one delivery of one add_to_draft call (see
+  // src/index.ts). Found live in both Claude and ChatGPT: a line sometimes
+  // appeared twice, the second copy showing up only later - the same
+  // request arriving again (a retry). Appending is not safe to repeat, so a
+  // key seen in the last DEDUPE_WINDOW_MS returns the draft unchanged.
+  async addToDraft(
+    patch: { customerName?: string; orderDate?: string; item?: DraftItem },
+    requestKey?: string,
+  ): Promise<Draft> {
+    const now = Date.now();
+    const recent = (await this.ctx.storage.get<Record<string, number>>("recentAdds")) ?? {};
+    for (const [key, seenAt] of Object.entries(recent)) {
+      if (now - seenAt >= DEDUPE_WINDOW_MS) delete recent[key];
+    }
+    if (requestKey && recent[requestKey] !== undefined) {
+      return this.getDraft();
+    }
+    if (requestKey) {
+      recent[requestKey] = now;
+      await this.ctx.storage.put("recentAdds", recent);
+    }
     const draft = await this.getDraft();
     const next: Draft = {
       customerName: patch.customerName ?? draft.customerName,
@@ -92,28 +116,6 @@ export class UserState extends DurableObject {
   // inactivity, never a stale timer from an already-cleared draft.
   async alarm(): Promise<void> {
     await this.ctx.storage.delete("draft");
-  }
-
-  // Which event types this user wants delivered through
-  // subscriptions/listen, and how far they've already read - both
-  // per-user, since two people signed into the same company can want
-  // different things and be at different points in the event log. The
-  // events themselves live durably in Neon (src/events.ts); this
-  // object holds only where in that log this one user has gotten to.
-  // Defaults to both known types so a user who never calls
-  // subscribe_events still gets everything, the more useful default.
-  async getEventSubscription(): Promise<{ types: EventType[]; lastSeenAt: string | null }> {
-    const types = (await this.ctx.storage.get<EventType[]>("subscribedEventTypes")) ?? [...EVENT_TYPES];
-    const lastSeenAt = (await this.ctx.storage.get<string>("lastSeenEventAt")) ?? null;
-    return { types, lastSeenAt };
-  }
-
-  async setEventSubscription(types: EventType[]): Promise<void> {
-    await this.ctx.storage.put("subscribedEventTypes", types);
-  }
-
-  async advanceEventCursor(lastSeenAt: string): Promise<void> {
-    await this.ctx.storage.put("lastSeenEventAt", lastSeenAt);
   }
 }
 
