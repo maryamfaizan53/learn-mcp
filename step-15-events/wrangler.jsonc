@@ -93,8 +93,19 @@
   // aside instead of retried forever or silently dropped. Created with:
   // `wrangler queues create learn-mcp-step-15-order-imports` and
   // `wrangler queues create learn-mcp-step-15-order-imports-dlq`.
+  // Domain events (src/events.ts, order.created/sales.threshold_reached):
+  // create_order publishes here instead of writing to Neon and
+  // delivering inline, so a slow or unreachable subscriber never blocks
+  // the order itself. The single queue() handler in src/index.ts tells
+  // this queue apart from ORDER_IMPORTS by batch.queue, Cloudflare's own
+  // way to multiplex several queues onto one consumer function. Created
+  // with `wrangler queues create learn-mcp-step-15-events` and
+  // `wrangler queues create learn-mcp-step-15-events-dlq`.
   "queues": {
-    "producers": [{ "queue": "learn-mcp-step-15-order-imports", "binding": "ORDER_IMPORTS" }],
+    "producers": [
+      { "queue": "learn-mcp-step-15-order-imports", "binding": "ORDER_IMPORTS" },
+      { "queue": "learn-mcp-step-15-events", "binding": "EVENTS" }
+    ],
     "consumers": [
       {
         "queue": "learn-mcp-step-15-order-imports",
@@ -102,9 +113,7 @@
         "max_batch_timeout": 5,
         "max_retries": 3,
         "dead_letter_queue": "learn-mcp-step-15-order-imports-dlq"
-      }
-    ]
-  },
+      },
   // generate_sales_report (src/reports.ts): one Workflow instance per
   // start_sales_report call, computing a year's sales summary in
   // durable steps and pausing (step.waitForEvent) for approve_report.
