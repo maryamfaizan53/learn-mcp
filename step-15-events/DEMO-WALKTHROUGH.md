@@ -57,3 +57,17 @@ New protocol method: `subscriptions/listen` (poll-based Events extension), regis
 2. Call `create_order` once, then `list_recent_events`: you see `order.created`.
 3. Place orders until the month total passes the company threshold: `sales.threshold_reached` appears once, not on every later order.
 4. Switch to a second company and call `list_recent_events`: none of the first company's events show up.
+
+## Part C: The commits on this branch (one per prompt)
+
+Show students the diff of each commit with `git show <commit>` or in GitHub Desktop, **History** tab.
+
+| Commit | Prompt | What it shows |
+| --- | --- | --- |
+| `demo: step-15 reset to a fresh copy of step 14` | 1 | The copy and the rename |
+| `prompt 3: define order.created and sales.threshold_reached` | 3 | `src/events.ts` and `db/migrations/0012_events.sql` |
+| `prompts 4-5: emit events through a queue ...` | 4, 5 | The `EVENTS` queue in `wrangler.jsonc`, the queue consumer, `subscribe_events`, `list_recent_events`, `subscriptions/listen` |
+| `prompt 6: tests` | 6 | Cross-company and duplicate-delivery tests |
+
+Honest note: this code was restored from the finished step 15 on `main`, not newly written. Prompt 2 (the plan) is Part B above.
+Test result in the build sandbox: 39 pass, 9 fail only because the Neon database is not reachable there. Run them on your own machine.

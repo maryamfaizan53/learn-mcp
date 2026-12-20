@@ -8,6 +8,7 @@ import { createOrder } from "../src/orders";
 import { searchSalesPolicy } from "../src/retrieval";
 import { getImportStatus, importBelongsToOrg, recordImport, recordRowResult } from "../src/imports";
 import { getStoredReport, recordReportRun, reportRunBelongsToOrg, saveReportSummary } from "../src/reports";
+import { claimThresholdMonth, listEventsSince, listRecentEvents, recordEvent } from "../src/events";
 import type { TenantContext } from "../src/tenant";
 import migrationSql from "../migrations/0001_better_auth.sql?raw";
 
@@ -261,6 +262,8 @@ async function cleanupCompany(orgId: string) {
     await client.query("delete from import_row_results where org_id = $1", [orgId]);
     await client.query("delete from imports where org_id = $1", [orgId]);
     await client.query("delete from sales_reports where org_id = $1", [orgId]);
+    await client.query("delete from events where org_id = $1", [orgId]);
+    await client.query("delete from threshold_notifications where org_id = $1", [orgId]);
   });
 }
 
@@ -391,6 +394,56 @@ describe("row-level security: no WHERE clause, RLS alone decides what's visible"
     await forTenant(ctxFor(COMPANY_A), (client) => saveReportSummary(client, COMPANY_A, runIdA, summary));
     const stored = await forTenant(ctxFor(COMPANY_A), (client) => getStoredReport(client, COMPANY_A, runIdA));
     expect(stored?.summary).toEqual(summary);
+  });
+
+  it("events is isolated the same way, and a redelivered event/threshold month is a no-op, not a duplicate", async () => {
+    const eventId = crypto.randomUUID();
+    await forTenant(ctxFor(COMPANY_A), (client) =>
+      recordEvent(client, COMPANY_A, eventId, "order.created", { orderId: "1", orderTotal: "10.00", customerName: "Acme" }),
+    );
+
+    // Company B's view of Neon never sees company A's event - same RLS
+    // boundary as every other table here.
+    const fromB = await forTenant(ctxFor(COMPANY_B), (client) => listRecentEvents(client, COMPANY_B, 50));
+    expect(fromB.map((e) => e.eventId)).not.toContain(eventId);
+
+    const fromA = await forTenant(ctxFor(COMPANY_A), (client) => listRecentEvents(client, COMPANY_A, 50));
+    expect(fromA.map((e) => e.eventId)).toContain(eventId);
+
+    // A redelivered queue message calling recordEvent a second time
+    // with the same event_id is a no-op (on conflict do nothing), not
+    // a second row a client could double-count.
+    await forTenant(ctxFor(COMPANY_A), (client) =>
+      recordEvent(client, COMPANY_A, eventId, "order.created", { orderId: "1", orderTotal: "10.00", customerName: "Acme" }),
+    );
+    const afterRedelivery = await forTenant(ctxFor(COMPANY_A), (client) => listRecentEvents(client, COMPANY_A, 50));
+    expect(afterRedelivery.filter((e) => e.eventId === eventId)).toHaveLength(1);
+
+    // claimThresholdMonth: the first claim for a given org/month
+    // succeeds, a second claim for the same org/month (simulating two
+    // orders crossing the threshold in the same month) does not - this
+    // is what makes sales.threshold_reached fire at most once a month.
+    const firstClaim = await forTenant(ctxFor(COMPANY_A), (client) => claimThresholdMonth(client, COMPANY_A, "2026-06"));
+    const secondClaim = await forTenant(ctxFor(COMPANY_A), (client) => claimThresholdMonth(client, COMPANY_A, "2026-06"));
+    expect(firstClaim).toBe(true);
+    expect(secondClaim).toBe(false);
+    // The same month for a different company is a separate claim -
+    // thresholds are company-scoped, not global.
+    const claimForB = await forTenant(ctxFor(COMPANY_B), (client) => claimThresholdMonth(client, COMPANY_B, "2026-06"));
+    expect(claimForB).toBe(true);
+
+    // listEventsSince: a cursor set to this event's own timestamp
+    // returns nothing further (the "already seen" case), and a null
+    // cursor returns it.
+    const stillUnseen = await forTenant(ctxFor(COMPANY_A), (client) =>
+      listEventsSince(client, COMPANY_A, null, ["order.created", "sales.threshold_reached"]),
+    );
+    expect(stillUnseen.map((e) => e.eventId)).toContain(eventId);
+    const afterCursor = stillUnseen.find((e) => e.eventId === eventId)!.createdAt;
+    const seenAlready = await forTenant(ctxFor(COMPANY_A), (client) =>
+      listEventsSince(client, COMPANY_A, afterCursor, ["order.created", "sales.threshold_reached"]),
+    );
+    expect(seenAlready.map((e) => e.eventId)).not.toContain(eventId);
   });
 });
 

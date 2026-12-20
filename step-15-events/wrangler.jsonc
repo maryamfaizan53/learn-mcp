@@ -114,6 +114,15 @@
         "max_retries": 3,
         "dead_letter_queue": "learn-mcp-step-15-order-imports-dlq"
       },
+      {
+        "queue": "learn-mcp-step-15-events",
+        "max_batch_size": 10,
+        "max_batch_timeout": 5,
+        "max_retries": 3,
+        "dead_letter_queue": "learn-mcp-step-15-events-dlq"
+      }
+    ]
+  },
   // generate_sales_report (src/reports.ts): one Workflow instance per
   // start_sales_report call, computing a year's sales summary in
   // durable steps and pausing (step.waitForEvent) for approve_report.
