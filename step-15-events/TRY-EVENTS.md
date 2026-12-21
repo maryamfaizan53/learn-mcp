@@ -52,7 +52,10 @@ Your server: `https://learn-mcp-step-15.<your-subdomain>.workers.dev/mcp`. Add i
 
 ## 3. Trigger each event and confirm it arrived
 
-You need a customer and a product in your company. Ask Claude: *"Find my products and list my customers."*
+You need the exact name of a customer and a product. This server has no "list customers" tool, so get them like this:
+
+- Products: ask *"Find products for sale."* (this uses `find_products`).
+- Customers: ask *"Show my 10 most recent orders."* (`list_orders` shows the customer names), or use the order form: *"Open the new order form."*
 
 ### `order.created`
 
