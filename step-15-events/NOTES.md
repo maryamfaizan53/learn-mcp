@@ -41,6 +41,35 @@ The threshold claim (`threshold_notifications`) is also inside the order's trans
 - `drainOutbox`, the consumer and both readers run under `forTenant`, so row-level security decides what is visible. A reader only ever sees their own company's events.
 - No tool takes a company or user id as input.
 
+## Prompt 5: from an event to a report task or a widget
+
+An event only tells the model that something happened. A model acts on what a tool result tells it, so each event the server returns (`list_recent_events` and `subscriptions/listen`) now carries a `suggestedAction`: one tool to call next, ready-made arguments, a reason, and `askUserFirst`.
+
+| Event | Suggested next step | Kind | Ask the user first? |
+| --- | --- | --- | --- |
+| `order.created` | `list_orders` with `fromDate` set to that day. It opens the orders table widget, so the user sees the order | widget | No (it only reads) |
+| `sales.threshold_reached` | `start_sales_report` for that month's year. It starts the background report task (the step 13 Workflow) | task | **Yes** (it starts background work) |
+
+How it is built (`suggestNextAction` in `src/events.ts`):
+
+- It is worked out when events are read, not stored, so a change to the rules applies to old events too.
+- It uses fixed text plus fields the payload schema already checked (a month, a date). It never copies free text such as a customer name, so nobody can hide an instruction in an order. A test checks this.
+- It is a suggestion. For a task, the model must ask the user and wait for a yes. The text of each tool result repeats the suggestion in plain words too, because some clients show the model only the text.
+
+### Example flow (Claude or ChatGPT)
+
+1. **You:** "Anything new in my company?"
+2. The model calls `list_recent_events`. The result shows `sales.threshold_reached` for `2026-12`, with `suggestedAction: start_sales_report {year: 2026}`, `askUserFirst: true`.
+3. **Model:** "Your December sales target was reached. Want me to start the full-year 2026 report?"
+4. **You:** "Yes."
+5. The model calls `start_sales_report {year: 2026}` and gets a `runId`.
+6. The model calls `get_report_status` until the report is ready, shows the totals, and asks if you approve.
+7. After your yes it calls `approve_report`. (The Workflow was waiting for that.)
+
+The widget path: for `order.created` the model calls `list_orders {fromDate: <that day>}` straight away (nothing to confirm), and the client shows the orders table beside the chat.
+
+Where clients support Events (`subscriptions/listen`), the same `suggestedAction` arrives with the pushed event, so the flow starts without the user asking "anything new?".
+
 ## Webhooks
 
 Not built. No client available to test with can receive one, and the README says to check each URL if you deliver by webhook. If one is added later: https only, no private or local address (check the address after DNS lookup too), and do not follow redirects.
@@ -48,6 +77,7 @@ Not built. No client available to test with can receive one, and the README says
 ## Known limits
 
 - **No company-wide sweeper.** Retrying a failed send needs that company's tenant context. So failed sends are retried the next time that company calls `create_order` or `subscriptions/listen`. `list_recent_events` is kept read-only and does not retry.
+- **A suggestion is not a rule.** The model may ignore `suggestedAction`, and the user can say no. Nothing runs by itself: every report still needs a model call and, for approval, the existing `approve_report` step.
 - **Only `create_order` emits.** Orders made by `submit_draft` and `bulk_import_orders` do not emit events yet.
 - **Not tested against a real database in this sandbox.** The outbox logic is tested with a fake client. The rollback guarantee relies on `forTenant` rolling back on error, and has not been proven with a live Neon test yet.
 

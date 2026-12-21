@@ -67,6 +67,7 @@ Show students the diff of each commit with `git show <commit>` or in GitHub Desk
 | `demo: step-15 reset to a fresh copy of step 14` | 1 | The copy and the rename |
 | `prompt 3: define order.created and sales.threshold_reached` | 3 | `src/events.ts` and `db/migrations/0012_events.sql` |
 | `prompts 4-5: emit events through a queue ...` | 4, 5 | The `EVENTS` queue in `wrangler.jsonc`, the queue consumer, `subscribe_events`, `list_recent_events`, `subscriptions/listen` |
+| `prompt 5: suggestedAction on events` | 5 | `suggestNextAction` in `src/events.ts`: an event leads the model to a widget (`list_orders`) or a report task (`start_sales_report`); example flow in `NOTES.md` |
 | `prompt 6: tests` | 6 | Cross-company and duplicate-delivery tests |
 
 Honest note: this code was restored from the finished step 15 on `main`, not newly written. Prompt 2 (the plan) is Part B above.
