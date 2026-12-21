@@ -9,6 +9,7 @@ import { searchSalesPolicy } from "../src/retrieval";
 import { getImportStatus, importBelongsToOrg, recordImport, recordRowResult } from "../src/imports";
 import { getStoredReport, recordReportRun, reportRunBelongsToOrg, saveReportSummary } from "../src/reports";
 import { claimThresholdMonth, listEventsSince, listRecentEvents, recordEvent } from "../src/events";
+import { readUnpublished, recordOrderEvents } from "../src/outbox";
 import type { TenantContext } from "../src/tenant";
 import migrationSql from "../migrations/0001_better_auth.sql?raw";
 
@@ -264,6 +265,7 @@ async function cleanupCompany(orgId: string) {
     await client.query("delete from sales_reports where org_id = $1", [orgId]);
     await client.query("delete from events where org_id = $1", [orgId]);
     await client.query("delete from threshold_notifications where org_id = $1", [orgId]);
+    await client.query("delete from event_outbox where org_id = $1", [orgId]);
   });
 }
 
@@ -445,6 +447,84 @@ describe("row-level security: no WHERE clause, RLS alone decides what's visible"
     );
     expect(seenAlready.map((e) => e.eventId)).not.toContain(eventId);
   });
+
+  // The outbox (src/outbox.ts): events are written in the order's own
+  // transaction. Different months are used so each test starts with its
+  // own unclaimed threshold month.
+  const envelopeFor = (orgId: string) => ({ orgId, userId: "test-user", role: "admin", requestId: crypto.randomUUID() });
+  const setThreshold = (orgId: string, amount: number) =>
+    forTenant(ctxFor(orgId), (client) =>
+      client.query(
+        "insert into company_settings (org_id, sales_threshold) values ($1, $2) on conflict (org_id) do update set sales_threshold = $2",
+        [orgId, amount],
+      ),
+    );
+
+  it("outbox: a rolled-back order leaves no outbox row and does not use up the month's threshold event", async () => {
+    await setThreshold(COMPANY_A, 5);
+    const before = await forTenant(ctxFor(COMPANY_A), (client) => readUnpublished(client, COMPANY_A, 100));
+
+    await expect(
+      forTenant(ctxFor(COMPANY_A), async (client) => {
+        const order = await createOrder(client, {
+          orgId: COMPANY_A,
+          customerName: "Customer A",
+          orderDate: "2026-03-05",
+          items: [{ productName: "Product A", quantity: 1 }],
+        });
+        await recordOrderEvents(client, envelopeFor(COMPANY_A), order);
+        throw new Error("simulated failure after the events were written");
+      }),
+    ).rejects.toThrow("simulated failure");
+
+    const after = await forTenant(ctxFor(COMPANY_A), (client) => readUnpublished(client, COMPANY_A, 100));
+    expect(after).toHaveLength(before.length);
+    // The claim was rolled back with the order, so March can still be claimed.
+    const claim = await forTenant(ctxFor(COMPANY_A), (client) => claimThresholdMonth(client, COMPANY_A, "2026-03"));
+    expect(claim).toBe(true);
+  });
+
+  it("outbox: a committed order's events stay inside its company, and a duplicate delivery is ignored", async () => {
+    await setThreshold(COMPANY_A, 5);
+    const createApril = (day: string) =>
+      forTenant(ctxFor(COMPANY_A), async (client) => {
+        const order = await createOrder(client, {
+          orgId: COMPANY_A,
+          customerName: "Customer A",
+          orderDate: `2026-04-${day}`,
+          items: [{ productName: "Product A", quantity: 1 }],
+        });
+        await recordOrderEvents(client, envelopeFor(COMPANY_A), order);
+      });
+    await createApril("05");
+    await createApril("06"); // same month, still over the threshold
+
+    const fromA = await forTenant(ctxFor(COMPANY_A), (client) => readUnpublished(client, COMPANY_A, 100));
+    const april = fromA.filter((e) => e.type === "order.created" || (e.payload as { month?: string }).month === "2026-04");
+    expect(april.filter((e) => e.type === "order.created").length).toBeGreaterThanOrEqual(2);
+    // Two orders over the threshold in one month: still only ONE threshold event.
+    expect(fromA.filter((e) => e.type === "sales.threshold_reached" && (e.payload as { month: string }).month === "2026-04")).toHaveLength(1);
+    // Every event carries the tenant envelope of the company that caused it.
+    for (const e of fromA) expect(e.envelope.orgId).toBe(COMPANY_A);
+
+    // Company B cannot see company A's outbox at all.
+    const fromB = await forTenant(ctxFor(COMPANY_B), (client) => readUnpublished(client, COMPANY_B, 100));
+    expect(fromB.map((e) => e.eventId)).not.toEqual(expect.arrayContaining(fromA.map((e) => e.eventId)));
+    expect(fromB).toHaveLength(0);
+
+    // Duplicate delivery: the queue hands every message over twice. Each event still ends up stored once.
+    for (const message of fromA) {
+      for (let delivery = 0; delivery < 2; delivery += 1) {
+        await forTenant(ctxFor(COMPANY_A), (client) =>
+          recordEvent(client, COMPANY_A, message.eventId, message.type, message.payload),
+        );
+      }
+    }
+    const stored = await forTenant(ctxFor(COMPANY_A), (client) => listRecentEvents(client, COMPANY_A, 50));
+    for (const message of fromA) {
+      expect(stored.filter((e) => e.eventId === message.eventId)).toHaveLength(1);
+    }
+  });
 });
 
 // The dedicated tier, proven against a real second database
@@ -527,6 +607,33 @@ describe("cross-tenant isolation through the real tool surface", () => {
     // default, not company A's EUR - proves the KV cache key and the
     // underlying row are both company-scoped, not shared.
     expect((settingsB.result?.structuredContent as { currency: string }).currency).toBe("USD");
+  });
+
+  it("list_recent_events: company B never receives company A's events", async () => {
+    const companyA = await signUpUser("events-a-admin@example.com", "Events A Admin");
+    const companyB = await signUpUser("events-b-admin@example.com", "Events B Admin");
+    const tokenA = await getAccessToken(companyA.cookie);
+    const tokenB = await getAccessToken(companyB.cookie);
+
+    // Find company A's real id, then store one event for it the way the queue consumer does.
+    const row = await env.DB.prepare("select organizationId from member where userId = ?")
+      .bind(companyA.userId)
+      .first<{ organizationId: string }>();
+    const orgA = row!.organizationId;
+    const eventId = crypto.randomUUID();
+    await forTenant(ctxFor(orgA), (client) =>
+      recordEvent(client, orgA, eventId, "order.created", { orderId: "1", orderTotal: "10.00", customerName: "Acme" }),
+    );
+
+    const idsFor = async (token: string) => {
+      const result = await callTool(token, "list_recent_events", {});
+      expect(result.result?.isError).not.toBe(true);
+      return (result.result?.structuredContent as { events: { eventId: string }[] }).events.map((e) => e.eventId);
+    };
+    expect(await idsFor(tokenA)).toContain(eventId);
+    expect(await idsFor(tokenB)).not.toContain(eventId);
+
+    await forTenant(ctxFor(orgA), (client) => client.query("delete from events where org_id = $1", [orgA]));
   });
 
   it("a removed member loses access on their very next call", async () => {
