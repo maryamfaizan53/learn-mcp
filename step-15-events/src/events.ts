@@ -100,6 +100,63 @@ export async function recordEvent(
   );
 }
 
+// ---------------------------------------------------------------------
+// From an event to a next step.
+//
+// An event on its own is only news. To let the model DO something with it,
+// every event the server returns carries a suggestedAction: one tool the
+// model could call next, with ready-made arguments and a one-line reason.
+//   - order.created          -> list_orders: opens the orders table widget,
+//                               filtered to that day, so the user SEES the order.
+//   - sales.threshold_reached -> start_sales_report: starts the background
+//                               report task for that year. It is a task, so
+//                               askUserFirst is true: the model must get a yes
+//                               before running it.
+// The suggestion is built here from fixed templates and from fields the payload
+// schema has already checked (a month, a date). It never copies free text such
+// as a customer name, so an attacker cannot smuggle an instruction through an
+// event (book lesson 17.7). It is a suggestion, not an order: the model and
+// the user decide.
+// ---------------------------------------------------------------------
+export const SuggestedAction = z.object({
+  kind: z.enum(["widget", "task"]).describe("widget: shows an interface. task: starts background work."),
+  tool: z.string().describe("The tool to call next."),
+  arguments: z.record(z.string(), z.unknown()).describe("Ready-made arguments for that tool."),
+  reason: z.string().describe("Why this is a sensible next step."),
+  askUserFirst: z.boolean().describe("If true, get the user's yes before calling the tool."),
+});
+export type SuggestedAction = z.infer<typeof SuggestedAction>;
+
+export function suggestNextAction(event: {
+  type: EventType;
+  payload: Record<string, unknown>;
+  createdAt: string;
+}): SuggestedAction | null {
+  if (event.type === "order.created") {
+    const day = /^\d{4}-\d{2}-\d{2}/.exec(event.createdAt)?.[0];
+    if (!day) return null;
+    return {
+      kind: "widget",
+      tool: "list_orders",
+      arguments: { fromDate: day, limit: 10 },
+      reason: "Show the new order in the orders table.",
+      askUserFirst: false,
+    };
+  }
+  if (event.type === "sales.threshold_reached") {
+    const parsed = SalesThresholdReachedPayload.safeParse(event.payload);
+    if (!parsed.success) return null;
+    return {
+      kind: "task",
+      tool: "start_sales_report",
+      arguments: { year: Number(parsed.data.month.slice(0, 4)) },
+      reason: `The ${parsed.data.month} sales target was reached. A full-year report shows how it compares. After it starts, check get_report_status, then approve_report once the user has read it.`,
+      askUserFirst: true,
+    };
+  }
+  return null;
+}
+
 export interface StoredEvent {
   eventId: string;
   type: EventType;
