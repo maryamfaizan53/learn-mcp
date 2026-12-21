@@ -264,6 +264,7 @@ async function cleanupCompany(orgId: string) {
     await client.query("delete from sales_reports where org_id = $1", [orgId]);
     await client.query("delete from events where org_id = $1", [orgId]);
     await client.query("delete from threshold_notifications where org_id = $1", [orgId]);
+    await client.query("delete from event_outbox where org_id = $1", [orgId]);
   });
 }
 
